@@ -1,3 +1,5 @@
+from typing import Literal
+
 from pydantic import BaseModel, ConfigDict, EmailStr, Field
 
 
@@ -22,6 +24,8 @@ class UserRegister(BaseModel):
         min_length=8,
         max_length=128,
     )
+
+    role: Literal["customer", "mechanic"] = "customer"
 
 
 class UserLogin(BaseModel):
@@ -52,6 +56,7 @@ class UserResponse(BaseModel):
     full_name: str
     email: EmailStr
     phone: str
+    role: str = "customer"
 
     model_config = ConfigDict(
         from_attributes=True,

@@ -61,6 +61,7 @@ def create_user(
     email: str,
     phone: str,
     password: str,
+    role: str = "customer",
 ) -> User:
     """
     Create and persist a new user.
@@ -71,6 +72,7 @@ def create_user(
         email=email,
         phone=phone,
         password_hash=hash_password(password),
+        role=role,
     )
 
     db.add(user)

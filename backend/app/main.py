@@ -25,6 +25,21 @@ async def lifespan(_app: FastAPI):
     if IS_SQLITE:
         import app.models  # noqa: F401
         Base.metadata.create_all(bind=engine)
+        with engine.begin() as connection:
+            cols = [
+                row[1]
+                for row in connection.execute(text("PRAGMA table_info(users)")).fetchall()
+            ]
+            if "role" not in cols:
+                connection.execute(
+                    text("ALTER TABLE users ADD COLUMN role VARCHAR(20) NOT NULL DEFAULT 'customer'")
+                )
+                connection.execute(
+                    text(
+                        "UPDATE users SET role = 'mechanic' "
+                        "WHERE EXISTS (SELECT 1 FROM providers WHERE providers.phone = users.phone)"
+                    )
+                )
     yield
 
 

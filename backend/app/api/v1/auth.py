@@ -65,6 +65,7 @@ def register(
         email=user_data.email,
         phone=user_data.phone,
         password=user_data.password,
+        role=user_data.role,
     )
 
     return user
