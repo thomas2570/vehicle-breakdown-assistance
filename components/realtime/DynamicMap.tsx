@@ -3,8 +3,10 @@
 import dynamic from 'next/dynamic'
 import { Skeleton } from '@/components/ui/skeleton'
 
+export type { MapMarker } from './Map'
+
 // Dynamically import the Map component with SSR disabled
-const DynamicMap = dynamic(() => import('./Map'), { 
+const DynamicMap = dynamic(() => import('./Map'), {
   ssr: false,
   loading: () => (
     <div className="w-full h-[400px] rounded-xl relative overflow-hidden">
@@ -13,7 +15,7 @@ const DynamicMap = dynamic(() => import('./Map'), {
         Loading Map...
       </div>
     </div>
-  )
+  ),
 })
 
 export default DynamicMap

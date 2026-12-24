@@ -1,100 +1,150 @@
 'use server'
 
-import { createClient } from '@/lib/supabase/server'
 import { revalidatePath } from 'next/cache'
+import { backendFetch } from '@/lib/api/backend'
+import { getSession, setProviderIdCookie } from '@/lib/api/session'
+import type { BreakdownRequest, Provider, ServiceType } from '@/lib/api/types'
 
-export async function toggleAvailability(isAvailable: boolean, lat?: number, lng?: number) {
-  const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
+export async function saveProviderProfile(formData: FormData) {
+  const session = await getSession()
+  if (!session) return { error: 'Not authenticated' }
 
-  if (!user) return { error: 'Not authenticated' }
+  const providerIdRaw = formData.get('provider_id') as string | null
+  const providerId = providerIdRaw ? Number(providerIdRaw) : null
 
-  const updateData: any = { is_available: isAvailable }
-  if (lat && lng) {
-    updateData.current_lat = lat
-    updateData.current_lng = lng
+  const business_name = ((formData.get('business_name') as string) || '').trim()
+  const contact_name = ((formData.get('contact_name') as string) || session.user.full_name).trim()
+  const phone = ((formData.get('phone') as string) || session.user.phone).trim()
+  const service_type = ((formData.get('service_type') as string) || 'MECHANIC') as ServiceType
+  const latitude = parseFloat((formData.get('latitude') as string) || '28.6139')
+  const longitude = parseFloat((formData.get('longitude') as string) || '77.2090')
+
+  if (providerId && Number.isFinite(providerId)) {
+    const { data, error } = await backendFetch<Provider>(`/api/v1/providers/${providerId}`, {
+      method: 'PATCH',
+      token: session.token,
+      body: JSON.stringify({
+        business_name,
+        contact_name,
+        phone,
+        service_type,
+        latitude,
+        longitude,
+      }),
+    })
+    if (error || !data) return { error: error || 'Failed to update provider' }
+    await setProviderIdCookie(data.id)
+  } else {
+    const { data, error } = await backendFetch<Provider>('/api/v1/providers', {
+      method: 'POST',
+      token: session.token,
+      body: JSON.stringify({
+        business_name,
+        contact_name,
+        phone,
+        service_type,
+        latitude,
+        longitude,
+      }),
+    })
+    if (error || !data) return { error: error || 'Failed to register provider' }
+    await setProviderIdCookie(data.id)
   }
 
-  const { error } = await supabase
-    .from('mechanics')
-    .update(updateData as never)
-    .eq('id', user.id)
-
-  if (error) {
-    return { error: error.message }
-  }
-
-  revalidatePath('/mechanic')
+  revalidatePath('/mechanic/dashboard')
+  revalidatePath('/mechanic/dashboard/settings')
   return { success: true }
 }
 
-export async function acceptRequest(requestId: string) {
-  const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
+export async function toggleAvailability(
+  providerId: number,
+  isAvailable: boolean,
+  lat?: number,
+  lng?: number
+) {
+  const session = await getSession()
+  if (!session) return { error: 'Not authenticated' }
 
-  if (!user) return { error: 'Not authenticated' }
+  const { error } = await backendFetch<Provider>(
+    `/api/v1/providers/${providerId}/availability`,
+    {
+      method: 'PATCH',
+      token: session.token,
+      body: JSON.stringify({ is_available: isAvailable }),
+    }
+  )
 
-  console.log(`[DEBUG] acceptRequest called. user.id: ${user.id}, requestId: ${requestId}`)
+  if (error) return { error }
 
-  // 1. First, check if the request actually exists and what its current state is
-  const { data: currentReq, error: fetchErr } = await supabase
-    .from('breakdown_requests')
-    .select('*')
-    .eq('id', requestId)
-    .single()
-  
-  console.log(`[DEBUG] Current request state:`, currentReq, `Fetch error:`, fetchErr)
-
-  // 2. Attempt the update
-  const { data, error } = await supabase
-    .from('breakdown_requests')
-    .update({ 
-      status: 'accepted',
-      mechanic_id: user.id
-    } as never)
-    .eq('id', requestId)
-    .eq('status', 'pending') // Only accept if it's still pending
-    .select()
-    .single()
-
-  console.log(`[DEBUG] Update result - data:`, data, `error:`, error)
-
-  if (error) {
-    return { error: error.message }
+  if (lat !== undefined && lng !== undefined) {
+    await backendFetch<Provider>(`/api/v1/providers/${providerId}`, {
+      method: 'PATCH',
+      token: session.token,
+      body: JSON.stringify({ latitude: lat, longitude: lng }),
+    })
   }
 
-  if (!data) {
-    return { error: 'Failed to update: you might not have permission, or the request was already accepted.' }
-  }
-
-  revalidatePath('/mechanic')
-  revalidatePath('/mechanic/requests')
+  revalidatePath('/mechanic/dashboard')
   return { success: true }
 }
 
-export async function updateRequestStatus(requestId: string, newStatus: string) {
-  const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
+export async function acceptRequest(requestId: number, providerId: number) {
+  const session = await getSession()
+  if (!session) return { error: 'Not authenticated' }
 
-  if (!user) return { error: 'Not authenticated' }
+  const { error } = await backendFetch<BreakdownRequest>(
+    `/api/v1/breakdowns/${requestId}/provider-response?provider_id=${providerId}`,
+    {
+      method: 'PATCH',
+      token: session.token,
+      body: JSON.stringify({ action: 'ACCEPT' }),
+    }
+  )
 
-  const { data, error } = await supabase
-    .from('breakdown_requests')
-    .update({ status: newStatus } as never)
-    .eq('id', requestId)
-    .eq('mechanic_id', user.id)
-    .select()
-    .single()
+  if (error) return { error }
 
-  if (error) {
-    return { error: error.message }
-  }
+  revalidatePath('/mechanic/dashboard')
+  revalidatePath('/mechanic/dashboard/requests')
+  return { success: true }
+}
 
-  if (!data) {
-    return { error: 'Failed to update: you might not have permission, or the request was not found.' }
-  }
+export async function rejectRequest(requestId: number) {
+  const session = await getSession()
+  if (!session) return { error: 'Not authenticated' }
 
-  revalidatePath('/mechanic')
-  revalidatePath('/mechanic/requests')
+  const { error } = await backendFetch<BreakdownRequest>(
+    `/api/v1/breakdowns/${requestId}/provider-response`,
+    {
+      method: 'PATCH',
+      token: session.token,
+      body: JSON.stringify({ action: 'REJECT' }),
+    }
+  )
+
+  if (error) return { error }
+
+  revalidatePath('/mechanic/dashboard')
+  revalidatePath('/mechanic/dashboard/requests')
+  return { success: true }
+}
+
+export async function updateRequestStatus(requestId: number, newStatus: string) {
+  const session = await getSession()
+  if (!session) return { error: 'Not authenticated' }
+
+  const { error } = await backendFetch<BreakdownRequest>(
+    `/api/v1/breakdowns/${requestId}/provider-status`,
+    {
+      method: 'PATCH',
+      token: session.token,
+      body: JSON.stringify({ status: newStatus }),
+    }
+  )
+
+  if (error) return { error }
+
+  revalidatePath('/mechanic/dashboard')
+  revalidatePath('/mechanic/dashboard/requests')
+  revalidatePath('/mechanic/dashboard/history')
   return { success: true }
 }

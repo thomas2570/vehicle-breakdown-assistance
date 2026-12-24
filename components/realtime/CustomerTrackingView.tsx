@@ -1,0 +1,434 @@
+'use client'
+
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { toast } from 'sonner'
+import { useRouter } from 'next/navigation'
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import {
+  Clock,
+  CheckCircle2,
+  Navigation,
+  AlertTriangle,
+  Truck,
+  Search,
+  Phone,
+  Gauge,
+  Route,
+} from 'lucide-react'
+import DynamicMap, { type MapMarker } from '@/components/realtime/DynamicMap'
+import { CancelRequestButton } from '@/components/dashboard/CancelRequestButton'
+import type { BreakdownRequest, BreakdownStatus } from '@/lib/api/types'
+
+const CANCELLABLE_STATUSES = new Set<BreakdownStatus>([
+  'PENDING',
+  'SEARCHING',
+  'PROVIDER_ASSIGNED',
+  'PROVIDER_EN_ROUTE',
+  'ARRIVED',
+])
+
+function haversineMeters(lat1: number, lng1: number, lat2: number, lng2: number): number {
+  const R = 6371000
+  const dLat = ((lat2 - lat1) * Math.PI) / 180
+  const dLng = ((lng2 - lng1) * Math.PI) / 180
+  const a =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos((lat1 * Math.PI) / 180) *
+      Math.cos((lat2 * Math.PI) / 180) *
+      Math.sin(dLng / 2) ** 2
+  return 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a))
+}
+
+export function CustomerTrackingView({
+  initialRequest,
+}: {
+  initialRequest: BreakdownRequest
+}) {
+  const [request, setRequest] = useState<BreakdownRequest>(initialRequest)
+  const [isMoving, setIsMoving] = useState(false)
+  const [routeCoords, setRouteCoords] = useState<[number, number][]>([])
+  const [etaMinutes, setEtaMinutes] = useState<number | null>(null)
+  const [roadDistanceKm, setRoadDistanceKm] = useState<number | null>(null)
+  const [lastUpdatedLabel, setLastUpdatedLabel] = useState<string>('Waiting for GPS')
+
+  const prevStatusRef = useRef<BreakdownStatus>(initialRequest.status)
+  const prevMechPosRef = useRef<{ lat: number; lng: number } | null>(
+    initialRequest.provider_latitude && initialRequest.provider_longitude
+      ? {
+          lat: initialRequest.provider_latitude,
+          lng: initialRequest.provider_longitude,
+        }
+      : null
+  )
+  const lastRouteFetchRef = useRef<string>('')
+  const router = useRouter()
+
+  // Live poll breakdown + mechanic coordinates every 3s
+  useEffect(() => {
+    if (request.status === 'COMPLETED' || request.status === 'CANCELLED') return
+
+    const interval = setInterval(async () => {
+      try {
+        const res = await fetch(`/api/backend/api/v1/breakdowns/${initialRequest.id}`, {
+          cache: 'no-store',
+        })
+        if (!res.ok) return
+        const updated: BreakdownRequest = await res.json()
+
+        // Detect movement
+        if (
+          updated.provider_latitude != null &&
+          updated.provider_longitude != null
+        ) {
+          const prev = prevMechPosRef.current
+          if (prev) {
+            const movedMeters = haversineMeters(
+              prev.lat,
+              prev.lng,
+              updated.provider_latitude,
+              updated.provider_longitude
+            )
+            setIsMoving(movedMeters > 3)
+          }
+          prevMechPosRef.current = {
+            lat: updated.provider_latitude,
+            lng: updated.provider_longitude,
+          }
+          setLastUpdatedLabel(new Date().toLocaleTimeString())
+        }
+
+        if (updated.status !== prevStatusRef.current) {
+          prevStatusRef.current = updated.status
+          switch (updated.status) {
+            case 'SEARCHING':
+              toast.info('Searching for nearby service providers...')
+              break
+            case 'PROVIDER_ASSIGNED':
+              toast.success('A mechanic has been assigned to your request!')
+              break
+            case 'PROVIDER_EN_ROUTE':
+              toast.info('Your mechanic is on the way!')
+              break
+            case 'ARRIVED':
+              toast.info('Your mechanic has arrived at your location!')
+              break
+            case 'IN_PROGRESS':
+              toast.info('Mechanic has started working on your vehicle.')
+              break
+            case 'COMPLETED':
+              toast.success('Request resolved successfully!')
+              break
+            case 'CANCELLED':
+              toast.error('This request has been cancelled.')
+              break
+          }
+          router.refresh()
+        }
+
+        setRequest(updated)
+      } catch {
+        // Ignore transient polling error
+      }
+    }, 3000)
+
+    return () => clearInterval(interval)
+  }, [initialRequest.id, request.status, router])
+
+  // Fetch road route + ETA via OSRM when mechanic coordinates change
+  useEffect(() => {
+    const mLat = request.provider_latitude
+    const mLng = request.provider_longitude
+    if (mLat == null || mLng == null) {
+      return
+    }
+
+    const key = `${mLat.toFixed(4)},${mLng.toFixed(4)}`
+    if (lastRouteFetchRef.current === key) return
+    lastRouteFetchRef.current = key
+
+    const straightMeters = haversineMeters(mLat, mLng, request.latitude, request.longitude)
+    const fallbackDistKm = straightMeters / 1000
+    const fallbackEtaMin = Math.max(1, Math.round((fallbackDistKm / 30) * 60))
+
+    let cancelled = false
+    const controller = new AbortController()
+
+    fetch(
+      `https://router.project-osrm.org/route/v1/driving/${mLng},${mLat};${request.longitude},${request.latitude}?overview=full&geometries=geojson`,
+      { signal: controller.signal }
+    )
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (cancelled) return
+        const route = data?.routes?.[0]
+        if (route?.geometry?.coordinates) {
+          const coords: [number, number][] = route.geometry.coordinates.map(
+            ([lng, lat]: [number, number]) => [lat, lng]
+          )
+          setRouteCoords(coords)
+          setRoadDistanceKm(Number((route.distance / 1000).toFixed(2)))
+          setEtaMinutes(Math.max(1, Math.round(route.duration / 60)))
+        } else {
+          setRouteCoords([
+            [mLat, mLng],
+            [request.latitude, request.longitude],
+          ])
+          setRoadDistanceKm(Number(fallbackDistKm.toFixed(2)))
+          setEtaMinutes(fallbackEtaMin)
+        }
+      })
+      .catch(() => {
+        if (cancelled) return
+        setRouteCoords([
+          [mLat, mLng],
+          [request.latitude, request.longitude],
+        ])
+        setRoadDistanceKm(Number(fallbackDistKm.toFixed(2)))
+        setEtaMinutes(fallbackEtaMin)
+      })
+
+    return () => {
+      cancelled = true
+      controller.abort()
+    }
+  }, [request.provider_latitude, request.provider_longitude, request.latitude, request.longitude])
+
+  const markers = useMemo<MapMarker[]>(() => {
+    const list: MapMarker[] = [
+      {
+        id: 'customer',
+        position: [request.latitude, request.longitude],
+        title: 'Your Breakdown Location',
+        popup: `${request.vehicle_make || ''} ${request.vehicle_model || ''}`.trim() || 'You',
+        variant: 'customer',
+      },
+    ]
+
+    if (request.provider_latitude != null && request.provider_longitude != null) {
+      list.push({
+        id: 'mechanic',
+        position: [request.provider_latitude, request.provider_longitude],
+        title: request.provider_name || 'Assigned Mechanic',
+        popup: isMoving ? 'Moving toward you (Live GPS)' : 'Mechanic current location',
+        variant: 'mechanic',
+      })
+    }
+
+    return list
+  }, [
+    request.latitude,
+    request.longitude,
+    request.provider_latitude,
+    request.provider_longitude,
+    request.provider_name,
+    request.vehicle_make,
+    request.vehicle_model,
+    isMoving,
+  ])
+
+  const statusDisplay = (() => {
+    switch (request.status) {
+      case 'PENDING':
+        return {
+          icon: <Clock className="w-10 h-10 text-amber-500 animate-pulse" />,
+          title: 'Request Submitted',
+          desc: 'Preparing to match you with nearby roadside assistance.',
+          color: 'border-amber-200 bg-amber-50 dark:border-amber-900/50 dark:bg-amber-900/10',
+        }
+      case 'SEARCHING':
+        return {
+          icon: <Search className="w-10 h-10 text-amber-500 animate-pulse" />,
+          title: 'Searching for nearby mechanics...',
+          desc: 'Connecting you with the closest available service provider.',
+          color: 'border-amber-200 bg-amber-50 dark:border-amber-900/50 dark:bg-amber-900/10',
+        }
+      case 'PROVIDER_ASSIGNED':
+        return {
+          icon: <CheckCircle2 className="w-10 h-10 text-blue-500" />,
+          title: 'Mechanic Assigned!',
+          desc: `${request.provider_name || 'A service provider'} is reviewing and preparing to depart.`,
+          color: 'border-blue-200 bg-blue-50 dark:border-blue-900/50 dark:bg-blue-900/10',
+        }
+      case 'PROVIDER_EN_ROUTE':
+        return {
+          icon: <Truck className="w-10 h-10 text-blue-500 animate-bounce" />,
+          title: 'Mechanic is En Route!',
+          desc: `${request.provider_name || 'Your mechanic'} is heading to your location.`,
+          color: 'border-blue-200 bg-blue-50 dark:border-blue-900/50 dark:bg-blue-900/10',
+        }
+      case 'ARRIVED':
+        return {
+          icon: <Navigation className="w-10 h-10 text-indigo-500" />,
+          title: 'Mechanic Has Arrived',
+          desc: `${request.provider_name || 'Your mechanic'} is at your location.`,
+          color: 'border-indigo-200 bg-indigo-50 dark:border-indigo-900/50 dark:bg-indigo-900/10',
+        }
+      case 'IN_PROGRESS':
+        return {
+          icon: <Navigation className="w-10 h-10 text-purple-500" />,
+          title: 'Service in Progress',
+          desc: 'The mechanic is currently working on your vehicle.',
+          color: 'border-purple-200 bg-purple-50 dark:border-purple-900/50 dark:bg-purple-900/10',
+        }
+      case 'COMPLETED':
+        return {
+          icon: <CheckCircle2 className="w-10 h-10 text-green-500" />,
+          title: 'Request Resolved',
+          desc: 'Your vehicle has been serviced. Safe travels!',
+          color: 'border-green-200 bg-green-50 dark:border-green-900/50 dark:bg-green-900/10',
+        }
+      case 'CANCELLED':
+        return {
+          icon: <AlertTriangle className="w-10 h-10 text-red-500" />,
+          title: 'Request Cancelled',
+          desc: 'This service request was cancelled.',
+          color: 'border-red-200 bg-red-50 dark:border-red-900/50 dark:bg-red-900/10',
+        }
+    }
+  })()
+
+  return (
+    <div className="grid md:grid-cols-3 gap-6">
+      <div className="md:col-span-1 space-y-6">
+        <Card className={`overflow-hidden transition-colors duration-500 ${statusDisplay.color}`}>
+          <CardContent className="p-6 flex flex-col items-center text-center">
+            <div className="mb-4 p-3 bg-white/60 dark:bg-black/20 rounded-full shadow-sm">
+              {statusDisplay.icon}
+            </div>
+            <h2 className="text-xl font-bold tracking-tight mb-1">{statusDisplay.title}</h2>
+            <p className="text-sm text-muted-foreground">{statusDisplay.desc}</p>
+
+            <div className="mt-5 flex items-center justify-center gap-2 text-xs font-medium">
+              <span className="relative flex h-2.5 w-2.5">
+                {request.status !== 'COMPLETED' && request.status !== 'CANCELLED' && (
+                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-primary opacity-75"></span>
+                )}
+                <span
+                  className={`relative inline-flex rounded-full h-2.5 w-2.5 ${
+                    request.status === 'COMPLETED' || request.status === 'CANCELLED'
+                      ? 'bg-zinc-400'
+                      : 'bg-primary'
+                  }`}
+                ></span>
+              </span>
+              {request.status === 'COMPLETED' || request.status === 'CANCELLED'
+                ? 'Session Closed'
+                : 'Live Tracking Active (3s)'}
+            </div>
+          </CardContent>
+        </Card>
+
+        {request.provider_id && (
+          <Card>
+            <CardHeader className="pb-3">
+              <CardTitle className="text-base flex items-center justify-between">
+                <span>Live Telemetry</span>
+                <span
+                  className={`text-xs px-2 py-0.5 rounded-full font-medium ${
+                    isMoving
+                      ? 'bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-400'
+                      : 'bg-zinc-100 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300'
+                  }`}
+                >
+                  {isMoving ? 'Moving' : 'Stationary'}
+                </span>
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="grid grid-cols-2 gap-3 text-sm">
+              <div className="p-3 rounded-lg bg-zinc-50 dark:bg-zinc-900 border">
+                <span className="text-xs text-muted-foreground flex items-center gap-1">
+                  <Gauge className="w-3.5 h-3.5" /> ETA
+                </span>
+                <p className="font-bold text-lg mt-0.5">
+                  {etaMinutes !== null ? `${etaMinutes} min` : '--'}
+                </p>
+              </div>
+              <div className="p-3 rounded-lg bg-zinc-50 dark:bg-zinc-900 border">
+                <span className="text-xs text-muted-foreground flex items-center gap-1">
+                  <Route className="w-3.5 h-3.5" /> Distance
+                </span>
+                <p className="font-bold text-lg mt-0.5">
+                  {roadDistanceKm !== null
+                    ? roadDistanceKm < 1
+                      ? `${Math.round(roadDistanceKm * 1000)} m`
+                      : `${roadDistanceKm} km`
+                    : '--'}
+                </p>
+              </div>
+              <div className="col-span-2 text-xs text-muted-foreground">
+                Last GPS sync: {lastUpdatedLabel}
+              </div>
+            </CardContent>
+          </Card>
+        )}
+
+        <Card>
+          <CardHeader>
+            <CardTitle>Details</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div>
+              <span className="text-sm text-muted-foreground">Vehicle</span>
+              <p className="font-medium">
+                {request.vehicle_make} {request.vehicle_model} (
+                {request.vehicle_registration})
+              </p>
+            </div>
+            <div>
+              <span className="text-sm text-muted-foreground">Issue</span>
+              <p className="font-medium capitalize">
+                {request.problem_type.toLowerCase().replace(/_/g, ' ')}
+              </p>
+            </div>
+
+            {request.provider_name && (
+              <div>
+                <span className="text-sm text-muted-foreground">Assigned Provider</span>
+                <p className="font-medium">{request.provider_name}</p>
+                {request.provider_phone && (
+                  <a
+                    href={`tel:${request.provider_phone}`}
+                    className="text-sm text-primary inline-flex items-center gap-1 mt-1 hover:underline"
+                  >
+                    <Phone className="w-3.5 h-3.5" /> {request.provider_phone}
+                  </a>
+                )}
+              </div>
+            )}
+
+            {CANCELLABLE_STATUSES.has(request.status) && (
+              <CancelRequestButton requestId={request.id} />
+            )}
+          </CardContent>
+        </Card>
+      </div>
+
+      <div className="md:col-span-2">
+        <Card className="h-full">
+          <CardHeader>
+            <CardTitle>Live Map &amp; Route</CardTitle>
+            <CardDescription>
+              Real-time position of you and your assigned mechanic
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className="w-full h-[460px] rounded-xl relative overflow-hidden border">
+              <DynamicMap
+                center={[request.latitude, request.longitude]}
+                zoom={14}
+                interactive={true}
+                markers={markers}
+                routeCoordinates={
+                  request.provider_latitude != null && request.provider_longitude != null
+                    ? routeCoords
+                    : []
+                }
+                fitBoundsToMarkers={markers.length > 1}
+              />
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+    </div>
+  )
+}
