@@ -1,38 +1,45 @@
 'use server'
 
-import { createClient } from '@/lib/supabase/server'
 import { revalidatePath } from 'next/cache'
+import { backendFetch } from '@/lib/api/backend'
+import { getSession } from '@/lib/api/session'
+import type { Provider } from '@/lib/api/types'
 
-export async function verifyMechanic(mechanicId: string, status: 'verified' | 'rejected') {
-  const supabase = await createClient()
-  
-  // Verify the current user is an admin
-  const { data: { user } } = await supabase.auth.getUser()
-  if (!user) return { error: 'Not authenticated' }
-  
-  const { data } = await supabase
-    .from('profiles')
-    .select('role')
-    .eq('id', user.id)
-    .single()
-    
-  const userData = data as { role: string } | null;
-    
-  if (userData?.role !== 'admin') {
-    return { error: 'Unauthorized: Admin access required' }
-  }
+export async function toggleProviderAvailabilityAdmin(
+  providerId: number,
+  isAvailable: boolean
+) {
+  const session = await getSession()
+  if (!session) return { error: 'Not authenticated' }
 
-  // Update mechanic verification status
-  const { error } = await supabase
-    .from('mechanics')
-    // @ts-ignore: TypeScript infers update as never due to complex Supabase generics
-    .update({ is_verified: status === 'verified' } as any)
-    .eq('id', mechanicId)
+  const { error } = await backendFetch<Provider>(
+    `/api/v1/providers/${providerId}/availability`,
+    {
+      method: 'PATCH',
+      token: session.token,
+      body: JSON.stringify({ is_available: isAvailable }),
+    }
+  )
 
-  if (error) {
-    return { error: error.message }
-  }
+  if (error) return { error }
 
-  revalidatePath('/admin/mechanics')
+  revalidatePath('/admin/dashboard/mechanics')
+  revalidatePath('/admin/dashboard')
+  return { success: true }
+}
+
+export async function deleteProviderAdmin(providerId: number) {
+  const session = await getSession()
+  if (!session) return { error: 'Not authenticated' }
+
+  const { error } = await backendFetch<null>(`/api/v1/providers/${providerId}`, {
+    method: 'DELETE',
+    token: session.token,
+  })
+
+  if (error) return { error }
+
+  revalidatePath('/admin/dashboard/mechanics')
+  revalidatePath('/admin/dashboard')
   return { success: true }
 }

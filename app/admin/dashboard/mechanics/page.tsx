@@ -1,98 +1,122 @@
-import { createClient } from '@/lib/supabase/server'
+import { redirect } from 'next/navigation'
+import { getSession } from '@/lib/api/session'
+import { backendFetch } from '@/lib/api/backend'
+import type { Provider } from '@/lib/api/types'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
-import { CheckCircle2, XCircle, Clock } from 'lucide-react'
-import { verifyMechanic } from '../actions'
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table'
+import { CheckCircle2, Clock } from 'lucide-react'
+import {
+  deleteProviderAdmin,
+  toggleProviderAvailabilityAdmin,
+} from '../actions'
 
 export default async function AdminMechanicsPage() {
-  const supabase = await createClient()
+  const session = await getSession()
+  if (!session) redirect('/login')
 
-  // Fetch mechanics and their user profiles
-  const { data } = await supabase
-    .from('mechanics')
-    .select('*, profiles:id(full_name, phone)')
-    .order('is_verified', { ascending: false }) // Show pending first usually, but we sort alphabetically here
-    
-  const mechanics = data as any[]
+  const { data: providers } = await backendFetch<Provider[]>('/api/v1/providers', {
+    token: session.token,
+  })
 
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-3xl font-bold tracking-tight">Mechanic Verification</h1>
-        <p className="text-muted-foreground mt-2">Approve or reject mechanic applications to ensure platform quality.</p>
+        <h1 className="text-3xl font-bold tracking-tight">Service Providers</h1>
+        <p className="text-muted-foreground mt-2">
+          Manage roadside assistance providers registered in PostgreSQL/PostGIS.
+        </p>
       </div>
 
       <Card>
         <CardHeader>
-          <CardTitle>Registered Mechanics</CardTitle>
-          <CardDescription>All mechanics registered on the platform.</CardDescription>
+          <CardTitle>Registered Providers</CardTitle>
+          <CardDescription>All roadside assistance providers on the platform.</CardDescription>
         </CardHeader>
         <CardContent>
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>Shop Name</TableHead>
+                <TableHead>Business Name</TableHead>
                 <TableHead>Contact Info</TableHead>
-                <TableHead>Status</TableHead>
+                <TableHead>Service Type</TableHead>
+                <TableHead>Availability</TableHead>
                 <TableHead className="text-right">Actions</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
-              {mechanics && mechanics.length > 0 ? (
-                mechanics.map((mechanic) => (
-                  <TableRow key={mechanic.id}>
+              {providers && providers.length > 0 ? (
+                providers.map((provider) => (
+                  <TableRow key={provider.id}>
                     <TableCell className="font-medium">
-                      {mechanic.shop_name || 'N/A'}
-                      <div className="text-xs text-muted-foreground">Joined {new Date(mechanic.users?.created_at).toLocaleDateString()}</div>
+                      {provider.business_name}
+                      <div className="text-xs text-muted-foreground">
+                        Added {new Date(provider.created_at).toLocaleDateString()}
+                      </div>
                     </TableCell>
                     <TableCell>
-                      <div className="text-sm">{mechanic.profiles?.full_name}</div>
-                      <div className="text-xs text-muted-foreground">{mechanic.users?.email}</div>
-                      <div className="text-xs text-muted-foreground">{mechanic.profiles?.phone || 'No phone'}</div>
+                      <div className="text-sm">{provider.contact_name}</div>
+                      <div className="text-xs text-muted-foreground">{provider.phone}</div>
+                    </TableCell>
+                    <TableCell className="text-xs font-medium">
+                      {provider.service_type.replace(/_/g, ' ')}
                     </TableCell>
                     <TableCell>
-                      <div className={`flex items-center gap-1.5 text-xs font-medium px-2 py-1 rounded-full w-fit ${
-                        mechanic.is_verified ? 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400' :
-                        'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400'
-                      }`}>
-                        {mechanic.is_verified ? <CheckCircle2 className="w-3 h-3" /> : <Clock className="w-3 h-3" />}
-                        {mechanic.is_verified ? 'VERIFIED' : 'PENDING'}
+                      <div
+                        className={`flex items-center gap-1.5 text-xs font-medium px-2 py-1 rounded-full w-fit ${
+                          provider.is_available
+                            ? 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400'
+                            : 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400'
+                        }`}
+                      >
+                        {provider.is_available ? (
+                          <CheckCircle2 className="w-3 h-3" />
+                        ) : (
+                          <Clock className="w-3 h-3" />
+                        )}
+                        {provider.is_available ? 'ONLINE' : 'OFFLINE'}
                       </div>
                     </TableCell>
                     <TableCell className="text-right">
-                      {!mechanic.is_verified ? (
-                        <div className="flex justify-end gap-2">
-                          <form action={async () => {
+                      <div className="flex justify-end gap-2">
+                        <form
+                          action={async () => {
                             'use server'
-                            await verifyMechanic(mechanic.id, 'verified')
-                          }}>
-                            <Button size="sm" variant="default" className="bg-green-600 hover:bg-green-700 text-white">Approve</Button>
-                          </form>
-                          <form action={async () => {
-                            'use server'
-                            await verifyMechanic(mechanic.id, 'rejected')
-                          }}>
-                            <Button size="sm" variant="destructive">Reject</Button>
-                          </form>
-                        </div>
-                      ) : (
-                        <form action={async () => {
-                          'use server'
-                          await verifyMechanic(mechanic.id, 'rejected')
-                        }}>
+                            await toggleProviderAvailabilityAdmin(
+                              provider.id,
+                              !provider.is_available
+                            )
+                          }}
+                        >
                           <Button size="sm" variant="outline">
-                            Revoke
+                            {provider.is_available ? 'Set Offline' : 'Set Online'}
                           </Button>
                         </form>
-                      )}
+                        <form
+                          action={async () => {
+                            'use server'
+                            await deleteProviderAdmin(provider.id)
+                          }}
+                        >
+                          <Button size="sm" variant="destructive">
+                            Delete
+                          </Button>
+                        </form>
+                      </div>
                     </TableCell>
                   </TableRow>
                 ))
               ) : (
                 <TableRow>
-                  <TableCell colSpan={4} className="text-center py-6 text-muted-foreground">
-                    No mechanics registered yet.
+                  <TableCell colSpan={5} className="text-center py-6 text-muted-foreground">
+                    No providers registered yet.
                   </TableCell>
                 </TableRow>
               )}

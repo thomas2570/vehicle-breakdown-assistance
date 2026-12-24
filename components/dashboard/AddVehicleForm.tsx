@@ -14,14 +14,14 @@ export function AddVehicleForm() {
   const formRef = useRef<HTMLFormElement>(null)
 
   async function handleAddVehicle(formData: FormData) {
-    try {
-      await addVehicle(formData)
-      toast.success('Vehicle added successfully!')
-      setOpen(false)
-      formRef.current?.reset()
-    } catch (error) {
-      toast.error('Failed to add vehicle.')
+    const res = await addVehicle(formData)
+    if (res?.error) {
+      toast.error(res.error)
+      return
     }
+    toast.success('Vehicle added successfully!')
+    setOpen(false)
+    formRef.current?.reset()
   }
 
   return (

@@ -1,44 +1,55 @@
 'use server'
 
-import { createClient } from '@/lib/supabase/server'
 import { revalidatePath } from 'next/cache'
+import { backendFetch } from '@/lib/api/backend'
+import { getToken } from '@/lib/api/session'
+import type { Vehicle } from '@/lib/api/types'
 
 export async function addVehicle(formData: FormData) {
-  const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
+  const token = await getToken()
+  if (!token) return { error: 'Not authenticated' }
 
-  if (!user) return { error: 'Not authenticated' }
+  const make = ((formData.get('make') as string) || '').trim()
+  const model = ((formData.get('model') as string) || '').trim()
+  const vehicle_type = ((formData.get('vehicle_type') as string) || 'car').trim()
+  const registration_number = ((formData.get('registration_number') as string) || '')
+    .trim()
+    .toUpperCase()
 
-  const make = formData.get('make') as string
-  const model = formData.get('model') as string
-  const vehicle_type = formData.get('vehicle_type') as string || 'car'
-  const registration_number = formData.get('registration_number') as string
-
-  const { error } = await supabase.from('vehicles').insert({
-    owner_id: user.id,
-    make,
-    model,
-    vehicle_type,
-    registration_number
-  } as any)
+  const { error } = await backendFetch<Vehicle>('/api/v1/vehicles', {
+    method: 'POST',
+    token,
+    body: JSON.stringify({
+      make,
+      model,
+      vehicle_type,
+      registration_number,
+    }),
+  })
 
   if (error) {
-    return { error: error.message }
+    return { error }
   }
 
-  revalidatePath('/customer/vehicles')
+  revalidatePath('/customer/dashboard/vehicles')
+  revalidatePath('/customer/dashboard')
   return { success: true }
 }
 
-export async function deleteVehicle(id: string) {
-  const supabase = await createClient()
-  
-  const { error } = await supabase.from('vehicles').delete().eq('id', id)
-  
+export async function deleteVehicle(id: number | string) {
+  const token = await getToken()
+  if (!token) return { error: 'Not authenticated' }
+
+  const { error } = await backendFetch<null>(`/api/v1/vehicles/${id}`, {
+    method: 'DELETE',
+    token,
+  })
+
   if (error) {
-    return { error: error.message }
+    return { error }
   }
 
-  revalidatePath('/customer/vehicles')
+  revalidatePath('/customer/dashboard/vehicles')
+  revalidatePath('/customer/dashboard')
   return { success: true }
 }

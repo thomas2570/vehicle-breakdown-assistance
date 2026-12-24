@@ -1,4 +1,7 @@
-import { createClient } from '@/lib/supabase/server'
+import { redirect } from 'next/navigation'
+import { getSession } from '@/lib/api/session'
+import { backendFetch } from '@/lib/api/backend'
+import type { Vehicle } from '@/lib/api/types'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Car } from 'lucide-react'
@@ -6,16 +9,12 @@ import { deleteVehicle } from './actions'
 import { AddVehicleForm } from '@/components/dashboard/AddVehicleForm'
 
 export default async function VehiclesPage() {
-  const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
+  const session = await getSession()
+  if (!session) redirect('/login')
 
-  const { data } = await supabase
-    .from('vehicles')
-    .select('*')
-    .eq('owner_id', (user?.id as string))
-    .order('created_at', { ascending: false })
-    
-  const vehicles = data as any[]
+  const { data: vehicles } = await backendFetch<Vehicle[]>('/api/v1/vehicles', {
+    token: session.token,
+  })
 
   return (
     <div className="space-y-6">
@@ -24,7 +23,7 @@ export default async function VehiclesPage() {
           <h1 className="text-3xl font-bold tracking-tight">My Vehicles</h1>
           <p className="text-muted-foreground mt-2">Manage your registered vehicles.</p>
         </div>
-        
+
         <AddVehicleForm />
       </div>
 
@@ -38,8 +37,12 @@ export default async function VehiclesPage() {
                     <Car className="h-5 w-5 text-primary" />
                   </div>
                   <div>
-                    <CardTitle className="text-lg">{vehicle.make} {vehicle.model}</CardTitle>
-                    <CardDescription className="capitalize">{vehicle.vehicle_type}</CardDescription>
+                    <CardTitle className="text-lg">
+                      {vehicle.make} {vehicle.model}
+                    </CardTitle>
+                    <CardDescription className="capitalize">
+                      {vehicle.vehicle_type}
+                    </CardDescription>
                   </div>
                 </div>
               </CardHeader>
@@ -48,11 +51,16 @@ export default async function VehiclesPage() {
                   {vehicle.registration_number}
                 </div>
                 <div className="mt-4 flex gap-2">
-                  <form action={async () => {
-                    'use server'
-                    await deleteVehicle(vehicle.id)
-                  }} className="w-full">
-                    <Button variant="destructive" size="sm" className="w-full">Delete</Button>
+                  <form
+                    action={async () => {
+                      'use server'
+                      await deleteVehicle(vehicle.id)
+                    }}
+                    className="w-full"
+                  >
+                    <Button variant="destructive" size="sm" className="w-full">
+                      Delete
+                    </Button>
                   </form>
                 </div>
               </CardContent>
@@ -62,7 +70,9 @@ export default async function VehiclesPage() {
           <div className="col-span-full flex flex-col items-center justify-center p-12 text-center border rounded-xl border-dashed">
             <Car className="w-12 h-12 text-muted-foreground mb-4 opacity-20" />
             <h3 className="text-lg font-bold">No vehicles found</h3>
-            <p className="text-muted-foreground mt-2 max-w-sm">You haven't added any vehicles yet. Add your vehicle to request assistance faster.</p>
+            <p className="text-muted-foreground mt-2 max-w-sm">
+              You haven&apos;t added any vehicles yet. Add your vehicle to request assistance faster.
+            </p>
           </div>
         )}
       </div>

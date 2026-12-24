@@ -1,3 +1,6 @@
+-- Enable PostGIS extension
+CREATE EXTENSION IF NOT EXISTS postgis;
+
 -- Create custom types
 CREATE TYPE public.user_role AS ENUM ('customer', 'mechanic', 'admin');
 CREATE TYPE public.request_status AS ENUM ('pending', 'accepted', 'en_route', 'in_progress', 'completed', 'cancelled');
@@ -26,19 +29,18 @@ CREATE TABLE public.mechanics (
   shop_name TEXT,
   verification_status TEXT DEFAULT 'pending',
   is_available BOOLEAN DEFAULT false,
-  current_lat DOUBLE PRECISION,
-  current_lng DOUBLE PRECISION,
+  location geography(Point, 4326),
   documents_url TEXT
 );
 
 -- VEHICLES TABLE
 CREATE TABLE public.vehicles (
   id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
-  user_id UUID REFERENCES public.users(id) ON DELETE CASCADE NOT NULL,
+  owner_id UUID REFERENCES public.users(id) ON DELETE CASCADE NOT NULL,
   make TEXT NOT NULL,
   model TEXT NOT NULL,
-  year INTEGER,
-  license_plate TEXT NOT NULL,
+  vehicle_type TEXT DEFAULT 'car',
+  registration_number TEXT NOT NULL,
   color TEXT,
   created_at TIMESTAMPTZ DEFAULT NOW()
 );
@@ -61,8 +63,7 @@ CREATE TABLE public.breakdown_requests (
   vehicle_id UUID REFERENCES public.vehicles(id) ON DELETE SET NULL,
   problem_type TEXT NOT NULL,
   description TEXT,
-  location_lat DOUBLE PRECISION NOT NULL,
-  location_lng DOUBLE PRECISION NOT NULL,
+  location geography(Point, 4326) NOT NULL,
   status public.request_status DEFAULT 'pending',
   image_url TEXT,
   created_at TIMESTAMPTZ DEFAULT NOW(),
@@ -141,10 +142,10 @@ CREATE POLICY "Users can update own profile" ON public.profiles FOR UPDATE USING
 
 -- Other generic policies
 CREATE POLICY "Mechanics can view vehicles" ON public.vehicles FOR SELECT USING (true);
-CREATE POLICY "Users can view their own vehicles" ON public.vehicles FOR SELECT USING (auth.uid() = user_id);
-CREATE POLICY "Users can insert their own vehicles" ON public.vehicles FOR INSERT WITH CHECK (auth.uid() = user_id);
-CREATE POLICY "Users can update their own vehicles" ON public.vehicles FOR UPDATE USING (auth.uid() = user_id);
-CREATE POLICY "Users can delete their own vehicles" ON public.vehicles FOR DELETE USING (auth.uid() = user_id);
+CREATE POLICY "Users can view their own vehicles" ON public.vehicles FOR SELECT USING (auth.uid() = owner_id);
+CREATE POLICY "Users can insert their own vehicles" ON public.vehicles FOR INSERT WITH CHECK (auth.uid() = owner_id);
+CREATE POLICY "Users can update their own vehicles" ON public.vehicles FOR UPDATE USING (auth.uid() = owner_id);
+CREATE POLICY "Users can delete their own vehicles" ON public.vehicles FOR DELETE USING (auth.uid() = owner_id);
 
 CREATE POLICY "Everyone can view mechanics" ON public.mechanics FOR SELECT USING (true);
 CREATE POLICY "Mechanics can update themselves" ON public.mechanics FOR UPDATE USING (auth.uid() = id);
@@ -186,6 +187,45 @@ DROP TRIGGER IF EXISTS on_auth_user_created ON auth.users;
 CREATE TRIGGER on_auth_user_created
   AFTER INSERT ON auth.users
   FOR EACH ROW EXECUTE PROCEDURE public.handle_new_user();
+
+-- Spatial RPC Function for finding nearby mechanics
+CREATE OR REPLACE FUNCTION public.find_nearby_mechanics(
+  lat DOUBLE PRECISION,
+  lng DOUBLE PRECISION,
+  radius_meters DOUBLE PRECISION
+)
+RETURNS TABLE (
+  mechanic_id UUID,
+  shop_name TEXT,
+  verification_status TEXT,
+  documents_url TEXT,
+  distance DOUBLE PRECISION,
+  full_name TEXT,
+  phone TEXT
+) AS $$
+BEGIN
+  RETURN QUERY
+  SELECT 
+    m.id AS mechanic_id,
+    m.shop_name,
+    m.verification_status,
+    m.documents_url,
+    ST_Distance(m.location, ST_SetSRID(ST_MakePoint(lng, lat), 4326)) AS distance,
+    p.full_name,
+    p.phone
+  FROM public.mechanics m
+  JOIN public.profiles p ON m.id = p.id
+  WHERE 
+    m.is_available = true 
+    AND m.location IS NOT NULL
+    AND ST_DWithin(
+      m.location,
+      ST_SetSRID(ST_MakePoint(lng, lat), 4326),
+      radius_meters
+    )
+  ORDER BY distance ASC;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER;
 
 -- Enabling realtime for relevant tables
 BEGIN;

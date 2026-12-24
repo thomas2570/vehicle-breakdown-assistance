@@ -6,7 +6,7 @@ export type Json =
   | { [key: string]: Json | undefined }
   | Json[]
 
-export interface Database {
+export type Database = {
   public: {
     Tables: {
       profiles: {
@@ -34,76 +34,67 @@ export interface Database {
           avatar_url?: string | null
           created_at?: string
         }
+        Relationships: any[]
       }
       vehicles: {
         Row: {
           id: string
           owner_id: string
-          vehicle_type: 'car' | 'bike' | 'truck' | 'other'
-          make: string | null
-          model: string | null
+          make: string
+          model: string
+          vehicle_type: string
           registration_number: string
-          image_url: string | null
+          color: string | null
           created_at: string
         }
         Insert: {
           id?: string
           owner_id: string
-          vehicle_type: 'car' | 'bike' | 'truck' | 'other'
-          make?: string | null
-          model?: string | null
+          make: string
+          model: string
+          vehicle_type?: string
           registration_number: string
-          image_url?: string | null
+          color?: string | null
           created_at?: string
         }
         Update: {
           id?: string
           owner_id?: string
-          vehicle_type?: 'car' | 'bike' | 'truck' | 'other'
-          make?: string | null
-          model?: string | null
+          make?: string
+          model?: string
+          vehicle_type?: string
           registration_number?: string
-          image_url?: string | null
+          color?: string | null
           created_at?: string
         }
+        Relationships: any[]
       }
       mechanics: {
         Row: {
           id: string
           shop_name: string
-          shop_address: string | null
+          verification_status: string
           documents_url: string | null
-          is_verified: boolean
           is_available: boolean
-          current_lat: number | null
-          current_lng: number | null
-          rating_avg: number
-          created_at: string
+          location: string | null
         }
         Insert: {
           id: string
           shop_name: string
-          shop_address?: string | null
+          verification_status?: string
           documents_url?: string | null
-          is_verified?: boolean
           is_available?: boolean
-          current_lat?: number | null
-          current_lng?: number | null
-          rating_avg?: number
-          created_at?: string
+          location?: string | null
         }
         Update: {
           id?: string
           shop_name?: string
-          shop_address?: string | null
+          verification_status?: string
           documents_url?: string | null
-          is_verified?: boolean
           is_available?: boolean
-          current_lat?: number | null
-          current_lng?: number | null
-          rating_avg?: number
-          created_at?: string
+          location?: string | null
         }
+        Relationships: any[]
       }
       breakdown_requests: {
         Row: {
@@ -114,10 +105,8 @@ export interface Database {
           problem_type: string
           description: string | null
           image_url: string | null
-          lat: number
-          lng: number
-          status: 'pending' | 'accepted' | 'rejected' | 'moving' | 'arrived' | 'in_progress' | 'completed' | 'cancelled'
-          is_offline_created: boolean
+          location: string
+          status: 'pending' | 'accepted' | 'en_route' | 'in_progress' | 'completed' | 'cancelled'
           created_at: string
           updated_at: string
         }
@@ -129,10 +118,8 @@ export interface Database {
           problem_type: string
           description?: string | null
           image_url?: string | null
-          lat: number
-          lng: number
-          status?: 'pending' | 'accepted' | 'rejected' | 'moving' | 'arrived' | 'in_progress' | 'completed' | 'cancelled'
-          is_offline_created?: boolean
+          location: string
+          status?: 'pending' | 'accepted' | 'en_route' | 'in_progress' | 'completed' | 'cancelled'
           created_at?: string
           updated_at?: string
         }
@@ -144,14 +131,42 @@ export interface Database {
           problem_type?: string
           description?: string | null
           image_url?: string | null
-          lat?: number
-          lng?: number
-          status?: 'pending' | 'accepted' | 'rejected' | 'moving' | 'arrived' | 'in_progress' | 'completed' | 'cancelled'
-          is_offline_created?: boolean
+          location?: string
+          status?: 'pending' | 'accepted' | 'en_route' | 'in_progress' | 'completed' | 'cancelled'
           created_at?: string
           updated_at?: string
         }
+        Relationships: any[]
       }
+    }
+    Views: {
+      [_ in never]: never
+    }
+    Functions: {
+      find_nearby_mechanics: {
+        Args: {
+          lat: number
+          lng: number
+          radius_meters: number
+        }
+        Returns: {
+          mechanic_id: string
+          shop_name: string
+          verification_status: string
+          documents_url: string | null
+          distance: number
+          full_name: string
+          phone: string
+        }[]
+      }
+    }
+    Enums: {
+      user_role: 'customer' | 'mechanic' | 'admin'
+      request_status: 'pending' | 'accepted' | 'en_route' | 'in_progress' | 'completed' | 'cancelled'
+      payment_status: 'pending' | 'completed' | 'failed' | 'refunded'
+    }
+    CompositeTypes: {
+      [_ in never]: never
     }
   }
 }
