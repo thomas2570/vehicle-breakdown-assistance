@@ -24,6 +24,7 @@ export interface BackendUser {
   full_name: string
   email: string
   phone: string
+  role: UserRole
 }
 
 export interface TokenResponse {

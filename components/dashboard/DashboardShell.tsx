@@ -17,6 +17,11 @@ export async function DashboardShell({
     redirect('/login')
   }
 
+  // Strictly lock users to their permanent registered role
+  if (session.role !== role) {
+    redirect(`/${session.role}/dashboard`)
+  }
+
   const provider = role === 'mechanic' ? await getCurrentProvider(session) : null
 
   return (

@@ -18,9 +18,6 @@ import type {
 export async function login(formData: FormData) {
   const identifier = ((formData.get('email') as string) || '').trim()
   const password = (formData.get('password') as string) || ''
-  const roleRaw = (formData.get('role') as string) || 'customer'
-  const role: UserRole =
-    roleRaw === 'mechanic' || roleRaw === 'admin' ? roleRaw : 'customer'
 
   if (!identifier || !password) {
     return { error: 'Email/phone and password are required.' }
@@ -45,16 +42,26 @@ export async function login(formData: FormData) {
     return { error: loginError || 'Invalid email/phone or password' }
   }
 
-  let providerId: number | null = null
-
-  if (role === 'mechanic') {
-    const { data: user } = await backendFetch<BackendUser>('/api/v1/auth/me', {
+  const { data: user, error: meError } = await backendFetch<BackendUser>(
+    '/api/v1/auth/me',
+    {
       token: tokenData.access_token,
-    })
+    }
+  )
+
+  if (meError || !user) {
+    return { error: meError || 'Could not load user profile' }
+  }
+
+  const role: UserRole =
+    user.role === 'mechanic' || user.role === 'admin' ? user.role : 'customer'
+
+  let providerId: number | null = null
+  if (role === 'mechanic') {
     const { data: providers } = await backendFetch<Provider[]>('/api/v1/providers', {
       token: tokenData.access_token,
     })
-    if (user && providers) {
+    if (providers) {
       const normalized = user.phone.replace(/\s+/g, '')
       const match = providers.find((p) => p.phone.replace(/\s+/g, '') === normalized)
       if (match) providerId = match.id
@@ -72,8 +79,7 @@ export async function signup(formData: FormData) {
   const phone = ((formData.get('phone') as string) || '').trim()
   const password = (formData.get('password') as string) || ''
   const roleRaw = (formData.get('role') as string) || 'customer'
-  const role: UserRole =
-    roleRaw === 'mechanic' || roleRaw === 'admin' ? roleRaw : 'customer'
+  const role: 'customer' | 'mechanic' = roleRaw === 'mechanic' ? 'mechanic' : 'customer'
 
   const shop_name = ((formData.get('shop_name') as string) || '').trim()
   const service_type =
@@ -100,6 +106,7 @@ export async function signup(formData: FormData) {
         email,
         phone,
         password,
+        role,
       }),
     }
   )
@@ -108,7 +115,6 @@ export async function signup(formData: FormData) {
     return { error: registerError }
   }
 
-  // Log the user in right away to get a JWT from FastAPI
   const loginBody = new URLSearchParams()
   loginBody.set('username', email)
   loginBody.set('password', password)
@@ -149,16 +155,6 @@ export async function signup(formData: FormData) {
   }
 
   await setSessionCookies(tokenData.access_token, role, providerId)
-  revalidatePath('/', 'layout')
-  redirect(`/${role}/dashboard`)
-}
-
-export async function switchRole(role: UserRole) {
-  const { getToken, getProviderId } = await import('@/lib/api/session')
-  const token = await getToken()
-  if (!token) redirect('/login')
-  const providerId = await getProviderId()
-  await setSessionCookies(token, role, providerId)
   revalidatePath('/', 'layout')
   redirect(`/${role}/dashboard`)
 }

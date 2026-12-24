@@ -4,18 +4,15 @@ import { useState } from 'react'
 import { login } from '@/features/auth/actions'
 import Link from 'next/link'
 import { Eye, EyeOff } from 'lucide-react'
-import type { UserRole } from '@/lib/api/types'
 
 export default function LoginPage() {
   const [error, setError] = useState<string | null>(null)
-  const [role, setRole] = useState<UserRole>('customer')
   const [loading, setLoading] = useState(false)
   const [showPassword, setShowPassword] = useState(false)
 
   const handleSubmit = async (formData: FormData) => {
     setError(null)
     setLoading(true)
-    formData.append('role', role)
     const res = await login(formData)
     if (res?.error) {
       setError(res.error)
@@ -40,28 +37,6 @@ export default function LoginPage() {
         )}
 
         <form action={handleSubmit} className="space-y-4">
-          <div className="space-y-1.5">
-            <label className="text-xs font-medium text-zinc-500 dark:text-zinc-400">
-              Portal
-            </label>
-            <div className="flex rounded-md bg-zinc-100 p-1 dark:bg-zinc-800">
-              {(['customer', 'mechanic', 'admin'] as UserRole[]).map((r) => (
-                <button
-                  key={r}
-                  type="button"
-                  onClick={() => setRole(r)}
-                  className={`flex-1 rounded-md py-1.5 text-sm font-medium capitalize transition-all ${
-                    role === r
-                      ? 'bg-white text-zinc-950 shadow dark:bg-zinc-900 dark:text-zinc-50'
-                      : 'text-zinc-500 dark:text-zinc-400'
-                  }`}
-                >
-                  {r}
-                </button>
-              ))}
-            </div>
-          </div>
-
           <div className="space-y-2">
             <label className="text-sm font-medium leading-none" htmlFor="email">
               Email or Phone

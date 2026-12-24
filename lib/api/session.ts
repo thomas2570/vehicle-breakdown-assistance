@@ -1,3 +1,4 @@
+import { cache } from 'react'
 import { cookies } from 'next/headers'
 import { backendFetch } from './backend'
 import type { BackendUser, Provider, UserRole } from './types'
@@ -79,7 +80,7 @@ export async function clearSessionCookies() {
   store.delete(PROVIDER_ID_COOKIE)
 }
 
-export async function getSession(): Promise<AppSession | null> {
+export const getSession = cache(async (): Promise<AppSession | null> => {
   const token = await getToken()
   if (!token) return null
 
@@ -89,35 +90,41 @@ export async function getSession(): Promise<AppSession | null> {
 
   if (!user) return null
 
-  const role = await getRole()
+  const role: UserRole =
+    user.role === 'mechanic' || user.role === 'admin' ? user.role : 'customer'
   const providerId = await getProviderId()
 
   return {
     token,
-    user,
+    user: { ...user, role },
     role,
     providerId,
   }
-}
+})
 
-export async function getCurrentProvider(session: AppSession): Promise<Provider | null> {
-  if (session.providerId) {
-    const { data } = await backendFetch<Provider>(`/api/v1/providers/${session.providerId}`, {
+export const getCurrentProvider = cache(
+  async (session: AppSession): Promise<Provider | null> => {
+    if (session.providerId) {
+      const { data } = await backendFetch<Provider>(
+        `/api/v1/providers/${session.providerId}`,
+        {
+          token: session.token,
+        }
+      )
+      if (data) return data
+    }
+
+    const { data: providers } = await backendFetch<Provider[]>('/api/v1/providers', {
       token: session.token,
     })
-    if (data) return data
+
+    if (!providers || providers.length === 0) return null
+
+    const normalizedPhone = session.user.phone.replace(/\s+/g, '')
+    const match = providers.find(
+      (p) => p.phone.replace(/\s+/g, '') === normalizedPhone
+    )
+
+    return match ?? null
   }
-
-  const { data: providers } = await backendFetch<Provider[]>('/api/v1/providers', {
-    token: session.token,
-  })
-
-  if (!providers || providers.length === 0) return null
-
-  const normalizedPhone = session.user.phone.replace(/\s+/g, '')
-  const match = providers.find(
-    (p) => p.phone.replace(/\s+/g, '') === normalizedPhone
-  )
-
-  return match ?? null
-}
+)
