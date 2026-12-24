@@ -1,8 +1,24 @@
+import math
+
 from geoalchemy2 import Geography
 from sqlalchemy import cast, func
 from sqlalchemy.orm import Session
 
+from app.database.database import IS_SQLITE
 from app.models.provider import Provider
+
+
+def _haversine_meters(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
+    earth_radius_m = 6_371_000.0
+    phi1 = math.radians(lat1)
+    phi2 = math.radians(lat2)
+    d_phi = math.radians(lat2 - lat1)
+    d_lambda = math.radians(lon2 - lon1)
+    a = (
+        math.sin(d_phi / 2) ** 2
+        + math.cos(phi1) * math.cos(phi2) * math.sin(d_lambda / 2) ** 2
+    )
+    return 2 * earth_radius_m * math.atan2(math.sqrt(a), math.sqrt(1 - a))
 
 
 def find_nearby_providers(
@@ -12,6 +28,24 @@ def find_nearby_providers(
     radius_km: float = 10.0,
     service_type: str | None = None,
 ):
+    radius_meters = radius_km * 1000
+
+    if IS_SQLITE:
+        query = db.query(Provider).filter(Provider.is_available.is_(True))
+        if service_type:
+            query = query.filter(Provider.service_type == service_type)
+        matches = []
+        for provider in query.all():
+            dist = _haversine_meters(
+                latitude,
+                longitude,
+                provider.latitude,
+                provider.longitude,
+            )
+            if dist <= radius_meters:
+                matches.append((provider, dist))
+        return sorted(matches, key=lambda item: item[1])
+
     user_location = cast(
         func.ST_SetSRID(
             func.ST_MakePoint(longitude, latitude),
@@ -24,8 +58,6 @@ def find_nearby_providers(
         Provider.location,
         user_location,
     )
-
-    radius_meters = radius_km * 1000
 
     query = (
         db.query(

@@ -1,22 +1,28 @@
+from datetime import datetime, timezone
+
 from geoalchemy2.elements import WKTElement
 from sqlalchemy.orm import Session
 
+from app.database.database import IS_SQLITE
 from app.models.provider import Provider
 
 
 def build_location(
     latitude: float,
     longitude: float,
-) -> WKTElement:
+) -> WKTElement | str:
     """
-    Convert latitude/longitude into a PostGIS POINT.
+    Convert latitude/longitude into a PostGIS POINT (or WKT string in SQLite fallback).
 
     PostGIS expects:
         POINT(longitude latitude)
     """
+    wkt = f"POINT({longitude} {latitude})"
+    if IS_SQLITE:
+        return wkt
 
     return WKTElement(
-        f"POINT({longitude} {latitude})",
+        wkt,
         srid=4326,
     )
 
@@ -134,6 +140,7 @@ def update_provider(
             longitude=longitude,
         )
 
+    provider.updated_at = datetime.now(timezone.utc).replace(tzinfo=None)
     db.commit()
     db.refresh(provider)
 

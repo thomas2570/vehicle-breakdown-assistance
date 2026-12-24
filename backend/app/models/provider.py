@@ -5,6 +5,7 @@ from sqlalchemy import Boolean, Float, String
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.database.base import Base
+from app.database.database import IS_SQLITE
 
 
 class Provider(Base):
@@ -49,7 +50,9 @@ class Provider(Base):
     )
 
     location = mapped_column(
-        Geography(
+        String(120)
+        if IS_SQLITE
+        else Geography(
             geometry_type="POINT",
             srid=4326,
             spatial_index=True,

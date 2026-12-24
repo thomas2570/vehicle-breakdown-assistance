@@ -1,14 +1,9 @@
-from sqlalchemy.orm import Session
-
-from app.models.breakdown import BreakdownRequest
-from app.schemas.breakdown import BreakdownStatus
-
-from app.services.location_service import find_nearby_providers,rank_providers
-from app.services.problem_mapping import get_required_service
-
 from fastapi import HTTPException, status
+from sqlalchemy.orm import Session, joinedload
 
 from app.models.breakdown import BreakdownRequest
+from app.models.provider import Provider
+from app.schemas.breakdown import BreakdownDetailResponse, BreakdownStatus
 from app.services.location_service import (
     find_nearby_providers,
     rank_providers,
@@ -91,6 +86,11 @@ def get_user_breakdowns(
 
     return (
         db.query(BreakdownRequest)
+        .options(
+            joinedload(BreakdownRequest.user),
+            joinedload(BreakdownRequest.vehicle),
+            joinedload(BreakdownRequest.provider),
+        )
         .filter(
             BreakdownRequest.user_id == user_id
         )
@@ -112,11 +112,89 @@ def get_user_breakdown(
 
     return (
         db.query(BreakdownRequest)
+        .options(
+            joinedload(BreakdownRequest.user),
+            joinedload(BreakdownRequest.vehicle),
+            joinedload(BreakdownRequest.provider),
+        )
         .filter(
             BreakdownRequest.id == breakdown_id,
             BreakdownRequest.user_id == user_id,
         )
         .first()
+    )
+
+
+def get_all_breakdowns(db: Session) -> list[BreakdownRequest]:
+    """
+    Return all breakdown requests for admin monitoring.
+    """
+
+    return (
+        db.query(BreakdownRequest)
+        .options(
+            joinedload(BreakdownRequest.user),
+            joinedload(BreakdownRequest.vehicle),
+            joinedload(BreakdownRequest.provider),
+        )
+        .order_by(BreakdownRequest.id.desc())
+        .all()
+    )
+
+
+def get_provider_breakdowns(
+    db: Session,
+    provider_id: int,
+) -> list[BreakdownRequest]:
+    """
+    Return breakdowns assigned to a provider as well as open pending/searching requests.
+    """
+
+    return (
+        db.query(BreakdownRequest)
+        .options(
+            joinedload(BreakdownRequest.user),
+            joinedload(BreakdownRequest.vehicle),
+            joinedload(BreakdownRequest.provider),
+        )
+        .filter(
+            (BreakdownRequest.provider_id == provider_id)
+            | (
+                (BreakdownRequest.provider_id.is_(None))
+                & (BreakdownRequest.status.in_(["PENDING", "SEARCHING"]))
+            )
+        )
+        .order_by(BreakdownRequest.id.desc())
+        .all()
+    )
+
+
+def to_breakdown_detail(breakdown: BreakdownRequest) -> BreakdownDetailResponse:
+    """
+    Serialize a BreakdownRequest with customer, vehicle, and provider info.
+    """
+
+    return BreakdownDetailResponse(
+        id=breakdown.id,
+        user_id=breakdown.user_id,
+        vehicle_id=breakdown.vehicle_id,
+        provider_id=breakdown.provider_id,
+        problem_type=breakdown.problem_type,
+        description=breakdown.description,
+        latitude=breakdown.latitude,
+        longitude=breakdown.longitude,
+        status=BreakdownStatus(breakdown.status.upper()),
+        created_at=breakdown.created_at,
+        customer_name=breakdown.user.full_name if breakdown.user else None,
+        customer_phone=breakdown.user.phone if breakdown.user else None,
+        vehicle_make=breakdown.vehicle.make if breakdown.vehicle else None,
+        vehicle_model=breakdown.vehicle.model if breakdown.vehicle else None,
+        vehicle_registration=breakdown.vehicle.registration_number if breakdown.vehicle else None,
+        provider_name=breakdown.provider.business_name if breakdown.provider else None,
+        provider_phone=breakdown.provider.phone if breakdown.provider else None,
+        provider_latitude=breakdown.provider.latitude if breakdown.provider else None,
+        provider_longitude=breakdown.provider.longitude if breakdown.provider else None,
+        provider_updated_at=breakdown.provider.updated_at if breakdown.provider else None,
     )
 
 
@@ -173,8 +251,9 @@ def assign_best_provider(
     db: Session,
     breakdown: BreakdownRequest,
     radius_km: float = 10.0,
+    provider_id: int | None = None,
 ):
-    if breakdown.status != "SEARCHING":
+    if breakdown.status not in {"PENDING", "SEARCHING"}:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
             detail=(
@@ -182,6 +261,23 @@ def assign_best_provider(
                 f"while status is {breakdown.status}"
             ),
         )
+
+    if provider_id is not None:
+        provider = (
+            db.query(Provider)
+            .filter(Provider.id == provider_id)
+            .first()
+        )
+        if provider is None:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Selected provider not found",
+            )
+        breakdown.provider_id = provider.id
+        breakdown.status = "PROVIDER_ASSIGNED"
+        db.commit()
+        db.refresh(breakdown)
+        return breakdown, provider, 0.0, 1.0
 
     service_type = get_required_service(
         breakdown.problem_type

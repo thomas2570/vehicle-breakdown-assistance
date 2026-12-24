@@ -82,3 +82,8 @@ class BreakdownRequest(Base):
         "Vehicle",
         backref="breakdown_requests",
     )
+
+    provider = relationship(
+        "Provider",
+        backref="breakdown_requests",
+    )

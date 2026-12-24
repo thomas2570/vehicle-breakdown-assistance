@@ -125,3 +125,19 @@ def get_me(
     """
 
     return current_user
+
+
+@router.get(
+    "/users",
+    response_model=list[UserResponse],
+)
+def list_users(
+    db: Session = Depends(get_db),
+    current_user=Depends(get_current_user),
+):
+    """
+    Return all registered users for admin views.
+    """
+    from app.models.user import User
+
+    return db.query(User).order_by(User.id.desc()).all()

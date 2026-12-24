@@ -14,6 +14,7 @@ from app.models.breakdown import BreakdownRequest
 from app.schemas.location import NearbyProviderResponse
 from app.schemas.breakdown import (
     BreakdownCreate,
+    BreakdownDetailResponse,
     BreakdownResponse,
     BreakdownStatus,
     BreakdownStatusUpdate,
@@ -24,15 +25,18 @@ from app.security.dependencies import get_current_user
 
 from app.services.breakdown_service import (
     ALLOWED_STATUS_TRANSITIONS,
+    assign_best_provider,
     create_breakdown,
     delete_breakdown,
+    find_nearby_providers_for_breakdown,
+    get_all_breakdowns,
+    get_provider_breakdowns,
     get_user_breakdown,
     get_user_breakdowns,
+    to_breakdown_detail,
     update_breakdown_status,
 )
 from app.services.vehicle_service import get_user_vehicle
-from app.services.breakdown_service import find_nearby_providers_for_breakdown
-from app.services.breakdown_service import assign_best_provider
 
 router = APIRouter(
     prefix="/breakdowns",
@@ -82,7 +86,7 @@ def create_breakdown_endpoint(
 
 @router.get(
     "",
-    response_model=list[BreakdownResponse],
+    response_model=list[BreakdownDetailResponse],
 )
 def get_my_breakdowns(
     db: Session = Depends(get_db),
@@ -93,15 +97,50 @@ def get_my_breakdowns(
     the authenticated user.
     """
 
-    return get_user_breakdowns(
+    breakdowns = get_user_breakdowns(
         db=db,
         user_id=current_user.id,
     )
+    return [to_breakdown_detail(item) for item in breakdowns]
+
+
+@router.get(
+    "/all",
+    response_model=list[BreakdownDetailResponse],
+)
+def list_all_breakdowns(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """
+    Return all breakdown requests across the platform (for admin dashboard).
+    """
+
+    return [to_breakdown_detail(item) for item in get_all_breakdowns(db)]
+
+
+@router.get(
+    "/provider/{provider_id}",
+    response_model=list[BreakdownDetailResponse],
+)
+def list_provider_breakdowns(
+    provider_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """
+    Return breakdowns assigned to a provider plus open pending/searching requests.
+    """
+
+    return [
+        to_breakdown_detail(item)
+        for item in get_provider_breakdowns(db=db, provider_id=provider_id)
+    ]
 
 
 @router.get(
     "/{breakdown_id}",
-    response_model=BreakdownResponse,
+    response_model=BreakdownDetailResponse,
 )
 def get_breakdown(
     breakdown_id: int,
@@ -109,7 +148,7 @@ def get_breakdown(
     current_user: User = Depends(get_current_user),
 ):
     """
-    Get one breakdown belonging to the authenticated user.
+    Get one breakdown belonging to the authenticated user or assigned provider.
     """
 
     breakdown = get_user_breakdown(
@@ -124,7 +163,7 @@ def get_breakdown(
             detail="Breakdown request not found",
         )
 
-    return breakdown
+    return to_breakdown_detail(breakdown)
 
 
 @router.patch(
@@ -214,8 +253,8 @@ def cancel_breakdown(
             detail="Breakdown request not found",
         )
 
-    if "CANCELLED" not in ALLOWED_STATUS_TRANSITIONS.get(
-        breakdown.status.upper(),
+    if BreakdownStatus.CANCELLED not in ALLOWED_STATUS_TRANSITIONS.get(
+        BreakdownStatus(breakdown.status.upper()),
         set(),
     ):
         raise HTTPException(
@@ -299,6 +338,7 @@ def assign_provider(
         gt=0,
         le=100,
     ),
+    provider_id: int | None = Query(default=None),
     db: Session = Depends(get_db),
     current_user=Depends(get_current_user),
 ):
@@ -321,6 +361,7 @@ def assign_provider(
         db=db,
         breakdown=breakdown,
         radius_km=radius_km,
+        provider_id=provider_id,
     )
 
     return breakdown
@@ -333,32 +374,33 @@ def assign_provider(
 def provider_response(
     breakdown_id: int,
     data: AssignmentActionRequest,
+    provider_id: int | None = Query(default=None),
     db: Session = Depends(get_db),
     current_user=Depends(get_current_user),
 ):
     breakdown = (
         db.query(BreakdownRequest)
-        .filter(
-            BreakdownRequest.id == breakdown_id,
-            BreakdownRequest.provider_id.isnot(None),
-        )
+        .filter(BreakdownRequest.id == breakdown_id)
         .first()
     )
 
     if breakdown is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail="Assigned breakdown not found",
+            detail="Breakdown not found",
         )
 
     if data.action == AssignmentAction.ACCEPT:
-        if breakdown.status != "PROVIDER_ASSIGNED":
+        if breakdown.status in {"PENDING", "SEARCHING"} and provider_id is not None:
+            breakdown.provider_id = provider_id
+            breakdown.status = "PROVIDER_EN_ROUTE"
+        elif breakdown.status == "PROVIDER_ASSIGNED" and breakdown.provider_id is not None:
+            breakdown.status = "PROVIDER_EN_ROUTE"
+        else:
             raise HTTPException(
                 status_code=status.HTTP_409_CONFLICT,
                 detail="Provider cannot accept this breakdown",
             )
-
-        breakdown.status = "PROVIDER_EN_ROUTE"
 
     elif data.action == AssignmentAction.REJECT:
         if breakdown.status != "PROVIDER_ASSIGNED":
@@ -374,3 +416,53 @@ def provider_response(
     db.refresh(breakdown)
 
     return breakdown
+
+
+@router.patch(
+    "/{breakdown_id}/provider-status",
+    response_model=BreakdownResponse,
+)
+def update_provider_breakdown_status(
+    breakdown_id: int,
+    status_data: BreakdownStatusUpdate,
+    db: Session = Depends(get_db),
+    current_user=Depends(get_current_user),
+):
+    """
+    Update the status of an assigned breakdown from the provider dashboard.
+    """
+
+    breakdown = (
+        db.query(BreakdownRequest)
+        .filter(
+            BreakdownRequest.id == breakdown_id,
+            BreakdownRequest.provider_id.isnot(None),
+        )
+        .first()
+    )
+
+    if breakdown is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Assigned breakdown not found",
+        )
+
+    current_status = BreakdownStatus(breakdown.status.upper())
+    new_status = status_data.status
+    allowed_next = ALLOWED_STATUS_TRANSITIONS.get(current_status, set())
+
+    if new_status not in allowed_next:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail={
+                "message": "Invalid status transition",
+                "current_status": current_status.value,
+                "allowed_next_statuses": [item.value for item in allowed_next],
+            },
+        )
+
+    return update_breakdown_status(
+        db=db,
+        breakdown=breakdown,
+        new_status=new_status.value,
+    )

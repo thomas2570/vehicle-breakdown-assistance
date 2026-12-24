@@ -70,3 +70,20 @@ class BreakdownResponse(BaseModel):
     created_at: datetime
 
     model_config = ConfigDict(from_attributes=True)
+
+
+class BreakdownDetailResponse(BreakdownResponse):
+    """
+    Enriched breakdown response with customer, vehicle, and provider details.
+    """
+
+    customer_name: str | None = None
+    customer_phone: str | None = None
+    vehicle_make: str | None = None
+    vehicle_model: str | None = None
+    vehicle_registration: str | None = None
+    provider_name: str | None = None
+    provider_phone: str | None = None
+    provider_latitude: float | None = None
+    provider_longitude: float | None = None
+    provider_updated_at: datetime | None = None
