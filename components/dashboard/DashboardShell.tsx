@@ -1,0 +1,35 @@
+import { redirect } from 'next/navigation'
+import { getCurrentProvider, getSession } from '@/lib/api/session'
+import { Sidebar } from '@/components/dashboard/Sidebar'
+import { DashboardHeader } from '@/components/dashboard/Header'
+import type { UserRole } from '@/lib/api/types'
+
+export async function DashboardShell({
+  role,
+  children,
+}: {
+  role: UserRole
+  children: React.ReactNode
+}) {
+  const session = await getSession()
+
+  if (!session) {
+    redirect('/login')
+  }
+
+  const provider = role === 'mechanic' ? await getCurrentProvider(session) : null
+
+  return (
+    <div className="flex h-screen bg-zinc-50 dark:bg-zinc-950 overflow-hidden">
+      <Sidebar role={role} />
+      <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
+        <DashboardHeader
+          user={session.user}
+          role={role}
+          providerId={provider?.id ?? session.providerId}
+        />
+        <main className="flex-1 overflow-y-auto p-6 lg:p-8">{children}</main>
+      </div>
+    </div>
+  )
+}
