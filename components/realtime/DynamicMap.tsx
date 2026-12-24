@@ -9,7 +9,7 @@ export type { MapMarker } from './Map'
 const DynamicMap = dynamic(() => import('./Map'), {
   ssr: false,
   loading: () => (
-    <div className="w-full h-[400px] rounded-xl relative overflow-hidden">
+    <div className="w-full h-full min-h-[240px] rounded-xl relative overflow-hidden">
       <Skeleton className="w-full h-full absolute inset-0" />
       <div className="absolute inset-0 flex items-center justify-center text-muted-foreground z-10 font-medium bg-background/20 backdrop-blur-sm">
         Loading Map...

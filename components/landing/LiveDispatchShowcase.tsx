@@ -1,30 +1,29 @@
 'use client'
 
-import { useState } from 'react'
-import { motion } from 'framer-motion'
+import { useEffect, useMemo, useState } from 'react'
 import {
-  MapPin,
   PhoneCall,
   ShieldCheck,
   Star,
-  Wrench,
   Navigation,
   CheckCircle2,
   Clock,
 } from 'lucide-react'
+import DynamicMap, { type MapMarker } from '@/components/realtime/DynamicMap'
+
+const CUSTOMER_POS: [number, number] = [28.6139, 77.209]
+
+// Realistic road-following route waypoints in New Delhi
+const ROUTE_POINTS: [number, number][] = [
+  [28.6289, 77.1935],
+  [28.6254, 77.1978],
+  [28.6212, 77.2024],
+  [28.6176, 77.2061],
+  [28.6143, 77.2087],
+  CUSTOMER_POS,
+]
 
 const STAGES = [
-  {
-    id: 'en_route',
-    label: 'En Route',
-    badge: 'LIVE TRACKING',
-    eta: '6 min',
-    distance: '1.8 km',
-    statusText: 'Mechanic is on the way to your pin',
-    mechLeft: '36%',
-    mechTop: '44%',
-    progressIndex: 1,
-  },
   {
     id: 'matched',
     label: 'Matched',
@@ -32,9 +31,20 @@ const STAGES = [
     eta: '9 min',
     distance: '2.9 km',
     statusText: 'Nearest verified specialist assigned',
-    mechLeft: '22%',
-    mechTop: '28%',
+    mechPos: ROUTE_POINTS[0],
+    remainingRoute: ROUTE_POINTS,
     progressIndex: 0,
+  },
+  {
+    id: 'en_route',
+    label: 'En Route',
+    badge: 'LIVE TRACKING',
+    eta: '5 min',
+    distance: '1.6 km',
+    statusText: 'Mechanic is on the way to your pin',
+    mechPos: ROUTE_POINTS[2],
+    remainingRoute: ROUTE_POINTS.slice(2),
+    progressIndex: 1,
   },
   {
     id: 'arrived',
@@ -43,8 +53,8 @@ const STAGES = [
     eta: '0 min',
     distance: '20 m',
     statusText: 'Mechanic has arrived at your vehicle',
-    mechLeft: '64%',
-    mechTop: '62%',
+    mechPos: ROUTE_POINTS[4],
+    remainingRoute: ROUTE_POINTS.slice(4),
     progressIndex: 2,
   },
 ] as const
@@ -53,22 +63,54 @@ const STEPS = ['Assigned', 'En Route', 'Arrived', 'Resolved']
 
 export function LiveDispatchShowcase() {
   const [stageIdx, setStageIdx] = useState(0)
+  const [isPaused, setIsPaused] = useState(false)
   const stage = STAGES[stageIdx]
 
+  useEffect(() => {
+    if (isPaused) return
+    const timer = setInterval(() => {
+      setStageIdx((prev) => (prev + 1) % STAGES.length)
+    }, 2800)
+    return () => clearInterval(timer)
+  }, [isPaused])
+
+  const markers = useMemo<MapMarker[]>(
+    () => [
+      {
+        id: 'showcase-mech',
+        position: stage.mechPos,
+        title: 'Sharma Auto Rescue',
+        popup: stage.statusText,
+        variant: 'mechanic',
+      },
+      {
+        id: 'showcase-cust',
+        position: CUSTOMER_POS,
+        title: 'Your Breakdown Pin',
+        popup: 'Honda City • Flat Tyre',
+        variant: 'customer',
+      },
+    ],
+    [stage.mechPos, stage.statusText]
+  )
+
   return (
-    <div className="relative rounded-3xl overflow-hidden bg-gradient-to-br from-zinc-100 via-zinc-50 to-blue-50/70 dark:from-zinc-900 dark:via-zinc-950 dark:to-blue-950/30 p-5 sm:p-8 border border-zinc-200 dark:border-zinc-800 shadow-2xl">
-      {/* Subtle decorative glow */}
+    <div
+      onMouseEnter={() => setIsPaused(true)}
+      onMouseLeave={() => setIsPaused(false)}
+      className="relative rounded-3xl overflow-hidden bg-gradient-to-br from-zinc-100 via-zinc-50 to-blue-50/70 dark:from-zinc-900 dark:via-zinc-950 dark:to-blue-950/30 p-5 sm:p-7 border border-zinc-200 dark:border-zinc-800 shadow-2xl"
+    >
       <div className="pointer-events-none absolute -top-20 -right-20 w-64 h-64 rounded-full bg-blue-500/10 blur-3xl" />
       <div className="pointer-events-none absolute -bottom-20 -left-20 w-64 h-64 rounded-full bg-emerald-500/10 blur-3xl" />
 
-      {/* Interactive stage selector pills */}
-      <div className="relative z-10 flex items-center justify-between gap-2 mb-5">
+      {/* Auto-cycling stage selector pills */}
+      <div className="relative z-10 flex items-center justify-between gap-2 mb-4">
         <div className="flex items-center gap-2 text-xs font-semibold text-zinc-600 dark:text-zinc-300">
           <span className="relative flex h-2.5 w-2.5">
             <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
             <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500" />
           </span>
-          Interactive Dispatch Preview
+          Live Auto-Dispatch Preview
         </div>
         <div className="inline-flex rounded-full bg-white/90 dark:bg-zinc-900/90 p-1 border border-zinc-200 dark:border-zinc-800 shadow-sm">
           {STAGES.map((s, idx) => (
@@ -91,7 +133,7 @@ export function LiveDispatchShowcase() {
       {/* Realistic RescueRoad Mobile Card */}
       <div className="relative z-10 mx-auto max-w-md bg-white dark:bg-zinc-950 rounded-[1.75rem] shadow-xl border border-zinc-200/90 dark:border-zinc-800 overflow-hidden">
         {/* Header Bar */}
-        <div className="px-5 py-4 border-b border-zinc-100 dark:border-zinc-800/80 flex items-center justify-between bg-zinc-50/70 dark:bg-zinc-900/50">
+        <div className="px-5 py-3.5 border-b border-zinc-100 dark:border-zinc-800/80 flex items-center justify-between bg-zinc-50/70 dark:bg-zinc-900/50">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-full bg-primary/10 text-primary flex items-center justify-center font-bold text-sm">
               RS
@@ -114,66 +156,29 @@ export function LiveDispatchShowcase() {
           </span>
         </div>
 
-        {/* Simulated Live Street Map Canvas */}
-        <div className="relative h-52 bg-slate-100 dark:bg-zinc-900 overflow-hidden border-b border-zinc-100 dark:border-zinc-800">
-          {/* Clean Street Grid */}
-          <svg
-            className="absolute inset-0 w-full h-full opacity-50 dark:opacity-25"
-            viewBox="0 0 400 220"
-            preserveAspectRatio="none"
-          >
-            <rect width="400" height="220" fill="transparent" />
-            <path d="M0 55 H400 M0 120 H400 M0 175 H400" stroke="#cbd5e1" strokeWidth="1.5" />
-            <path d="M70 0 V220 M175 0 V220 M295 0 V220" stroke="#cbd5e1" strokeWidth="1.5" />
-            <path d="M35 190 Q150 40 365 65" stroke="#94a3b8" strokeWidth="10" fill="none" strokeLinecap="round" opacity="0.25" />
-            {/* Active Route Line */}
-            <path
-              d="M90 62 Q175 115 275 142"
-              stroke="#2563eb"
-              strokeWidth="4"
-              strokeDasharray="7 6"
-              fill="none"
-              strokeLinecap="round"
-            />
-          </svg>
+        {/* Real OpenStreetMap / Leaflet Live Map */}
+        <div className="relative h-60 w-full overflow-hidden border-b border-zinc-100 dark:border-zinc-800">
+          <DynamicMap
+            center={[28.621, 77.201]}
+            zoom={14}
+            interactive={false}
+            markers={markers}
+            routeCoordinates={stage.remainingRoute}
+            fitBoundsToMarkers={false}
+            heightClassName="h-60 min-h-[240px]"
+          />
 
           {/* Top Floating ETA Pill */}
-          <div className="absolute top-3 left-3 bg-white/95 dark:bg-zinc-950/95 backdrop-blur-sm border border-zinc-200 dark:border-zinc-800 rounded-xl px-3 py-1.5 shadow-sm flex items-center gap-2.5 text-xs">
+          <div className="pointer-events-none absolute top-3 left-3 z-[400] bg-white/95 dark:bg-zinc-950/95 backdrop-blur-sm border border-zinc-200 dark:border-zinc-800 rounded-xl px-3 py-1.5 shadow-md flex items-center gap-2.5 text-xs">
             <Clock className="w-3.5 h-3.5 text-blue-600" />
             <span className="font-bold text-zinc-900 dark:text-white">ETA {stage.eta}</span>
             <span className="text-zinc-300 dark:text-zinc-700">|</span>
             <span className="text-muted-foreground font-medium">{stage.distance}</span>
           </div>
 
-          {/* Animated Mechanic Pin */}
-          <motion.div
-            animate={{ left: stage.mechLeft, top: stage.mechTop }}
-            transition={{ type: 'spring', stiffness: 110, damping: 16 }}
-            className="absolute -translate-x-1/2 -translate-y-1/2 z-10 flex flex-col items-center"
-          >
-            <div className="relative">
-              <span className="absolute inset-0 rounded-full bg-emerald-500/35 animate-ping" />
-              <div className="relative px-2.5 py-1 rounded-full bg-emerald-600 text-white text-[10px] font-bold border-2 border-white shadow-lg flex items-center gap-1">
-                <Wrench className="w-3 h-3" />
-                MECH
-              </div>
-            </div>
-          </motion.div>
-
-          {/* Customer Breakdown Pin */}
-          <div
-            style={{ left: '70%', top: '65%' }}
-            className="absolute -translate-x-1/2 -translate-y-1/2 z-10 flex flex-col items-center"
-          >
-            <div className="px-2.5 py-1 rounded-full bg-blue-600 text-white text-[10px] font-bold border-2 border-white shadow-lg flex items-center gap-1">
-              <MapPin className="w-3 h-3" />
-              YOU
-            </div>
-          </div>
-
           {/* Bottom Highway Tag */}
-          <div className="absolute bottom-2.5 right-3 px-2.5 py-1 rounded-md bg-zinc-900/75 text-white text-[10px] font-medium">
-            NH-48 Express Corridor
+          <div className="pointer-events-none absolute bottom-2.5 right-3 z-[400] px-2.5 py-1 rounded-md bg-zinc-900/80 text-white text-[10px] font-medium shadow">
+            Live OpenStreetMap Route
           </div>
         </div>
 
@@ -196,7 +201,7 @@ export function LiveDispatchShowcase() {
               return (
                 <div key={step} className="space-y-1">
                   <div
-                    className={`h-1.5 rounded-full transition-colors ${
+                    className={`h-1.5 rounded-full transition-colors duration-300 ${
                       active ? 'bg-blue-600' : 'bg-zinc-200 dark:bg-zinc-800'
                     }`}
                   />

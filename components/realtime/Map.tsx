@@ -72,6 +72,7 @@ interface MapProps {
   markers?: MapMarker[]
   routeCoordinates?: [number, number][]
   fitBoundsToMarkers?: boolean
+  heightClassName?: string
 }
 
 function MapEvents({ onLocationSelect }: { onLocationSelect?: (lat: number, lng: number) => void }) {
@@ -130,6 +131,7 @@ export default function Map({
   markers = [],
   routeCoordinates,
   fitBoundsToMarkers = false,
+  heightClassName = 'min-h-[400px]',
 }: MapProps) {
   const safeCenter: [number, number] =
     Number.isFinite(center[0]) && Number.isFinite(center[1])
@@ -156,7 +158,9 @@ export default function Map({
         zoom={zoom}
         scrollWheelZoom={interactive}
         dragging={interactive}
-        className="w-full h-full min-h-[400px]"
+        zoomControl={interactive}
+        attributionControl={interactive}
+        className={`w-full h-full ${heightClassName}`}
       >
         <TileLayer
           attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
