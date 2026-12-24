@@ -1,0 +1,221 @@
+import Link from 'next/link'
+import { PublicPageLayout } from '@/components/shared/PublicPageLayout'
+import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card'
+import { Button } from '@/components/ui/button'
+import { Check, Sparkles, Shield, Truck, ArrowRight } from 'lucide-react'
+
+const plans = [
+  {
+    name: 'Pay-As-You-Go',
+    badge: 'No Subscription',
+    price: '₹0',
+    period: '/ month',
+    description: 'Ideal for everyday drivers. Pay only when you request roadside assistance.',
+    features: [
+      'Free account & unlimited vehicle profiles',
+      'Instant PostGIS nearby mechanic matching',
+      'Live GPS mechanic tracking & route ETA',
+      'Upfront service callout estimate before dispatch',
+      '24/7 emergency breakdown requests',
+    ],
+    cta: 'Create Free Account',
+    href: '/register',
+    highlighted: false,
+  },
+  {
+    name: 'RescueRoad Plus',
+    badge: 'Most Popular',
+    price: '₹499',
+    period: '/ year',
+    description: 'Priority dispatch and discounted towing for frequent travelers and highway commuters.',
+    features: [
+      'Everything in Pay-As-You-Go',
+      'Zero platform dispatch fee on all rescues',
+      '2 free jumpstarts or tyre changes per year',
+      '20% discount on flatbed towing up to 50 km',
+      'Priority routing during peak hours & rain',
+    ],
+    cta: 'Get Started with Plus',
+    href: '/register',
+    highlighted: true,
+  },
+  {
+    name: 'Fleet & Commercial',
+    badge: 'Teams & Logistics',
+    price: 'Custom',
+    period: 'per fleet',
+    description: 'Centralized breakdown monitoring and priority mechanic SLAs for commercial fleets.',
+    features: [
+      'Multi-vehicle fleet dashboard & history',
+      'Dedicated priority dispatch & SLA monitoring',
+      'Consolidated monthly GST invoicing',
+      'Custom coverage radius up to 100 km',
+      'Dedicated account support team',
+    ],
+    cta: 'Contact Sales',
+    href: '/contact',
+    highlighted: false,
+  },
+]
+
+const standardRates = [
+  { service: 'Flat Tyre / Puncture Repair', price: 'From ₹299', note: 'Includes on-site plug/tube repair or spare wheel swap' },
+  { service: 'Battery Jumpstart', price: 'From ₹399', note: '12V/24V jumpstart & basic alternator voltage check' },
+  { service: 'Emergency Fuel Delivery', price: '₹199 + Fuel', note: 'Up to 5L petrol or diesel delivered to your GPS pin' },
+  { service: 'On-Spot Engine / Electrical Check', price: 'From ₹499', note: 'Diagnostic scan & minor roadside fix by certified mechanic' },
+  { service: 'EV Mobile Emergency Charge', price: 'From ₹799', note: 'Portable boost charge to reach nearest fast charger' },
+  { service: 'Flatbed / Recovery Towing', price: 'From ₹1,299', note: 'Base hookup + per-km transparent rate shown upfront' },
+]
+
+const activeOffers = [
+  {
+    tag: 'WELCOME OFFER',
+    title: '₹0 Platform Fee on Your First Rescue',
+    desc: 'New drivers pay zero RescueRoad convenience fee on their first emergency request — you only pay the verified mechanic service charge.',
+  },
+  {
+    tag: 'GARAGE BONUS',
+    title: '20% Off Highway Towing for Registered Vehicles',
+    desc: 'Add your vehicle details in My Vehicles ahead of time and unlock automatic 20% savings on base towing charges.',
+  },
+  {
+    tag: 'MECHANIC PARTNER OFFER',
+    title: '0% Commission for First 30 Days',
+    desc: 'Workshops and independent mechanics joining RescueRoad keep 100% of service earnings during their first month.',
+  },
+]
+
+export default function PricingPage() {
+  return (
+    <PublicPageLayout>
+      <div className="max-w-6xl mx-auto px-6 sm:px-8 space-y-16">
+        <section className="text-center max-w-3xl mx-auto space-y-4 pt-6">
+          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold uppercase tracking-wider bg-primary/10 text-primary">
+            <Sparkles className="w-3.5 h-3.5" /> Transparent Pricing &amp; Offers
+          </span>
+          <h1 className="text-4xl md:text-5xl font-extrabold tracking-tight">
+            Clear Rates When Every Minute Counts
+          </h1>
+          <p className="text-lg text-muted-foreground leading-relaxed">
+            No surprise surge fees or hidden callout charges. Know the base pricing upfront, whether you pay per rescue or subscribe for annual highway protection.
+          </p>
+        </section>
+
+        {/* Offers Banner */}
+        <section className="space-y-6">
+          <h2 className="text-2xl font-bold tracking-tight text-center">Current Offers</h2>
+          <div className="grid gap-6 md:grid-cols-3">
+            {activeOffers.map((offer) => (
+              <Card
+                key={offer.title}
+                className="border-primary/20 bg-gradient-to-br from-primary/5 via-white to-white dark:from-primary/10 dark:via-zinc-900 dark:to-zinc-900"
+              >
+                <CardHeader className="pb-2">
+                  <span className="text-[11px] font-bold tracking-wider uppercase text-primary">
+                    {offer.tag}
+                  </span>
+                  <CardTitle className="text-lg mt-1">{offer.title}</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <p className="text-sm text-muted-foreground leading-relaxed">{offer.desc}</p>
+                </CardContent>
+              </Card>
+            ))}
+          </div>
+        </section>
+
+        {/* Plans */}
+        <section className="grid gap-6 lg:grid-cols-3">
+          {plans.map((plan) => (
+            <Card
+              key={plan.name}
+              className={`flex flex-col bg-white dark:bg-zinc-900 ${
+                plan.highlighted
+                  ? 'border-primary shadow-xl ring-2 ring-primary/15'
+                  : 'border-zinc-200 dark:border-zinc-800'
+              }`}
+            >
+              <CardHeader>
+                <div className="flex items-center justify-between">
+                  <CardTitle className="text-xl">{plan.name}</CardTitle>
+                  <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-zinc-100 dark:bg-zinc-800">
+                    {plan.badge}
+                  </span>
+                </div>
+                <div className="mt-4 flex items-baseline gap-1">
+                  <span className="text-4xl font-extrabold">{plan.price}</span>
+                  <span className="text-sm text-muted-foreground">{plan.period}</span>
+                </div>
+                <CardDescription className="pt-2">{plan.description}</CardDescription>
+              </CardHeader>
+              <CardContent className="flex-1">
+                <ul className="space-y-3 text-sm">
+                  {plan.features.map((feat) => (
+                    <li key={feat} className="flex items-start gap-2.5">
+                      <Check className="w-4 h-4 text-green-600 shrink-0 mt-0.5" />
+                      <span>{feat}</span>
+                    </li>
+                  ))}
+                </ul>
+              </CardContent>
+              <CardFooter>
+                <Link href={plan.href} className="w-full">
+                  <Button
+                    className="w-full"
+                    variant={plan.highlighted ? 'default' : 'outline'}
+                  >
+                    {plan.cta} <ArrowRight className="w-4 h-4 ml-2" />
+                  </Button>
+                </Link>
+              </CardFooter>
+            </Card>
+          ))}
+        </section>
+
+        {/* Transparent Service Rate Card */}
+        <section className="space-y-6">
+          <div className="text-center max-w-2xl mx-auto">
+            <h2 className="text-2xl md:text-3xl font-bold">Standard Pay-Per-Rescue Guide</h2>
+            <p className="text-muted-foreground mt-2 text-sm">
+              Indicative base callout &amp; labor rates across major cities. Final parts/consumables are approved by you before repair starts.
+            </p>
+          </div>
+          <div className="grid gap-4 md:grid-cols-2">
+            {standardRates.map((item) => (
+              <div
+                key={item.service}
+                className="flex items-start justify-between gap-4 p-5 rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900"
+              >
+                <div className="space-y-1">
+                  <h3 className="font-semibold flex items-center gap-2">
+                    <Truck className="w-4 h-4 text-primary shrink-0" />
+                    {item.service}
+                  </h3>
+                  <p className="text-xs text-muted-foreground">{item.note}</p>
+                </div>
+                <span className="font-bold text-sm whitespace-nowrap text-primary">
+                  {item.price}
+                </span>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        <section className="rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-6 flex flex-col sm:flex-row items-center justify-between gap-4">
+          <div className="flex items-center gap-3">
+            <Shield className="w-8 h-8 text-green-600 shrink-0" />
+            <div>
+              <p className="font-semibold">Zero Hidden Charges Guarantee</p>
+              <p className="text-sm text-muted-foreground">
+                Cancel anytime before the mechanic arrives at zero penalty during pending/searching stages.
+              </p>
+            </div>
+          </div>
+          <Link href="/register">
+            <Button>Request Assistance</Button>
+          </Link>
+        </section>
+      </div>
+    </PublicPageLayout>
+  )
+}

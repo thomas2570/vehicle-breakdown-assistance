@@ -3,84 +3,192 @@
 import { motion } from 'framer-motion'
 import { Header } from '@/components/shared/Header'
 import { Footer } from '@/components/shared/Footer'
+import { LiveDispatchShowcase } from '@/components/landing/LiveDispatchShowcase'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
-import { MapPin, Clock, Wrench, Shield, ArrowRight, Star, Car, PhoneCall } from 'lucide-react'
+import {
+  MapPin,
+  Clock,
+  Wrench,
+  Shield,
+  ArrowRight,
+  Star,
+  Car,
+  PhoneCall,
+  BatteryCharging,
+  Fuel,
+  Truck,
+  Zap,
+  CheckCircle2,
+  Compass,
+  Route,
+  Sliders,
+} from 'lucide-react'
 import Link from 'next/link'
 
 const fadeIn = {
   initial: { opacity: 0, y: 20 },
   animate: { opacity: 1, y: 0 },
-  transition: { duration: 0.5 }
+  transition: { duration: 0.45 },
 }
 
 const staggerContainer = {
   animate: {
     transition: {
-      staggerChildren: 0.1
-    }
-  }
+      staggerChildren: 0.08,
+    },
+  },
 }
+
+const services = [
+  { icon: Wrench, title: 'Engine & Mechanical', desc: 'On-spot breakdown diagnostics & quick fixes' },
+  { icon: Car, title: 'Flat Tyre & Puncture', desc: 'Tube/tubeless repair or spare wheel swap' },
+  { icon: BatteryCharging, title: 'Dead Battery', desc: '12V/24V jumpstarts & alternator check' },
+  { icon: Fuel, title: 'Fuel Delivery', desc: 'Emergency petrol or diesel at your GPS pin' },
+  { icon: Truck, title: 'Flatbed Towing', desc: 'Safe recovery towing up to 100 km' },
+  { icon: Zap, title: 'EV Emergency Boost', desc: 'Portable charging to reach the nearest station' },
+]
 
 export default function LandingPage() {
   return (
     <div className="min-h-screen bg-zinc-50 dark:bg-zinc-950 font-sans selection:bg-primary/30">
       <Header />
-      
+
       <main>
         {/* HERO SECTION */}
-        <section className="relative pt-32 pb-20 md:pt-48 md:pb-32 overflow-hidden">
-          <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-primary/10 via-background to-background"></div>
-          <div className="container mx-auto px-4 relative z-10 text-center">
-            <motion.div 
+        <section className="relative pt-28 pb-20 md:pt-36 md:pb-24 overflow-hidden">
+          <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-blue-500/10 via-background to-background" />
+          <div className="max-w-6xl mx-auto px-6 sm:px-8 relative z-10 text-center">
+            <motion.div
               initial="initial"
               animate="animate"
               variants={staggerContainer}
-              className="max-w-4xl mx-auto space-y-8"
+              className="max-w-3xl mx-auto space-y-6"
             >
-              <motion.div variants={fadeIn} className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-sm font-medium">
-                <span className="flex h-2 w-2 rounded-full bg-green-500 animate-pulse"></span>
-                Mechanics available right now in your area
+              <motion.div
+                variants={fadeIn}
+                className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-xs sm:text-sm font-medium shadow-xs"
+              >
+                <span className="flex h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
+                24/7 Geo-Intelligent Dispatch • Mechanics Active Nearby
               </motion.div>
-              
-              <motion.h1 variants={fadeIn} className="text-5xl md:text-7xl font-extrabold tracking-tight text-zinc-900 dark:text-white">
-                Stuck on the road? <br className="hidden md:block" />
-                <span className="text-transparent bg-clip-text bg-gradient-to-r from-primary to-blue-600">Help is on the way.</span>
+
+              <motion.h1
+                variants={fadeIn}
+                className="text-4xl sm:text-5xl md:text-6xl font-extrabold tracking-tight text-zinc-900 dark:text-white leading-[1.1]"
+              >
+                Stuck on the road? <br className="hidden sm:block" />
+                <span className="text-transparent bg-clip-text bg-gradient-to-r from-zinc-900 via-blue-600 to-emerald-600 dark:from-white dark:via-blue-400 dark:to-emerald-400">
+                  Help is already on the map.
+                </span>
               </motion.h1>
-              
-              <motion.p variants={fadeIn} className="text-xl text-zinc-600 dark:text-zinc-400 max-w-2xl mx-auto leading-relaxed">
-                The fastest, most reliable on-demand vehicle breakdown assistance. Connect with top-rated mechanics near you instantly. No subscriptions, just help when you need it.
+
+              <motion.p
+                variants={fadeIn}
+                className="text-base sm:text-lg text-zinc-600 dark:text-zinc-400 max-w-2xl mx-auto leading-relaxed"
+              >
+                On-demand vehicle breakdown assistance powered by PostGIS spatial matching and live Uber-style GPS tracking. Connect with verified local mechanics in minutes—with zero mandatory subscriptions.
               </motion.p>
-              
-              <motion.div variants={fadeIn} className="flex flex-col sm:flex-row items-center justify-center gap-4 pt-4">
+
+              <motion.div
+                variants={fadeIn}
+                className="flex flex-col sm:flex-row items-center justify-center gap-3.5 pt-2"
+              >
                 <Link href="/register">
-                  <Button size="lg" className="h-14 px-8 text-lg rounded-full shadow-lg hover:shadow-xl transition-all">
-                    Request Assistance <ArrowRight className="ml-2 w-5 h-5" />
+                  <Button
+                    size="lg"
+                    className="h-12 px-7 text-base rounded-full shadow-md hover:shadow-lg transition-all"
+                  >
+                    Request Emergency Help <ArrowRight className="ml-2 w-4 h-4" />
                   </Button>
                 </Link>
                 <Link href="/register?role=mechanic">
-                  <Button size="lg" variant="outline" className="h-14 px-8 text-lg rounded-full bg-white/50 dark:bg-zinc-900/50 backdrop-blur-sm">
+                  <Button
+                    size="lg"
+                    variant="outline"
+                    className="h-12 px-7 text-base rounded-full bg-white/80 dark:bg-zinc-900/80 backdrop-blur-sm"
+                  >
                     Join as a Mechanic
                   </Button>
                 </Link>
+              </motion.div>
+
+              <motion.div
+                variants={fadeIn}
+                className="flex flex-wrap items-center justify-center gap-x-6 gap-y-2 pt-2 text-xs sm:text-sm text-muted-foreground"
+              >
+                <span className="inline-flex items-center gap-1.5">
+                  <CheckCircle2 className="w-4 h-4 text-emerald-600" /> ₹0 Platform Fee on 1st Rescue
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <CheckCircle2 className="w-4 h-4 text-emerald-600" /> Live OSRM Route &amp; ETA
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <CheckCircle2 className="w-4 h-4 text-emerald-600" /> Verified Local Workshops
+                </span>
               </motion.div>
             </motion.div>
           </div>
         </section>
 
         {/* STATISTICS SECTION */}
-        <section className="py-12 border-y border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950">
-          <div className="container mx-auto px-4">
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-8 divide-x divide-zinc-200 dark:divide-zinc-800">
+        <section className="py-10 border-y border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950">
+          <div className="max-w-6xl mx-auto px-6 sm:px-8">
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-8 md:divide-x md:divide-zinc-200 dark:md:divide-zinc-800">
               {[
-                { label: "Average ETA", value: "15 min" },
-                { label: "Verified Mechanics", value: "5,000+" },
-                { label: "Successful Rescues", value: "120k+" },
-                { label: "Customer Rating", value: "4.9/5" }
+                { label: 'Average ETA', value: '15 min' },
+                { label: 'Verified Mechanics', value: '5,000+' },
+                { label: 'Successful Rescues', value: '120k+' },
+                { label: 'Customer Rating', value: '4.9/5' },
               ].map((stat, i) => (
-                <div key={i} className="text-center px-4">
-                  <h4 className="text-3xl md:text-4xl font-bold text-zinc-900 dark:text-white mb-2">{stat.value}</h4>
-                  <p className="text-sm font-medium text-muted-foreground uppercase tracking-wider">{stat.label}</p>
+                <div key={i} className="text-center px-2">
+                  <h4 className="text-2xl sm:text-3xl font-extrabold text-zinc-900 dark:text-white mb-1">
+                    {stat.value}
+                  </h4>
+                  <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">
+                    {stat.label}
+                  </p>
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        {/* SUPPORTED SERVICES STRIP */}
+        <section className="py-16 md:py-20 bg-white dark:bg-zinc-950 border-b border-zinc-200/70 dark:border-zinc-800/70">
+          <div className="max-w-6xl mx-auto px-6 sm:px-8">
+            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-10">
+              <div>
+                <span className="text-xs font-semibold uppercase tracking-wider text-blue-600 dark:text-blue-400">
+                  Instant Specialist Matching
+                </span>
+                <h2 className="text-2xl sm:text-3xl font-bold tracking-tight mt-1">
+                  Every Breakdown Covered
+                </h2>
+              </div>
+              <Link
+                href="/features"
+                className="text-sm font-semibold text-primary hover:underline inline-flex items-center gap-1"
+              >
+                Explore all capabilities <ArrowRight className="w-4 h-4" />
+              </Link>
+            </div>
+
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {services.map((service) => (
+                <div
+                  key={service.title}
+                  className="p-5 rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-900/50 hover:bg-white dark:hover:bg-zinc-900 transition-colors flex items-start gap-4"
+                >
+                  <div className="w-10 h-10 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0">
+                    <service.icon className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <h3 className="font-semibold text-base">{service.title}</h3>
+                    <p className="text-sm text-muted-foreground mt-1 leading-relaxed">
+                      {service.desc}
+                    </p>
+                  </div>
                 </div>
               ))}
             </div>
@@ -88,34 +196,54 @@ export default function LandingPage() {
         </section>
 
         {/* HOW IT WORKS */}
-        <section id="how-it-works" className="py-24 bg-zinc-50 dark:bg-zinc-900">
-          <div className="container mx-auto px-4">
-            <div className="text-center max-w-2xl mx-auto mb-16">
-              <h2 className="text-3xl md:text-4xl font-bold mb-4">Get back on the road in 3 simple steps</h2>
-              <p className="text-zinc-600 dark:text-zinc-400 text-lg">We designed the experience to be as simple as ordering a ride.</p>
+        <section id="how-it-works" className="py-20 bg-zinc-50 dark:bg-zinc-900">
+          <div className="max-w-6xl mx-auto px-6 sm:px-8">
+            <div className="text-center max-w-2xl mx-auto mb-12">
+              <span className="text-xs font-semibold uppercase tracking-wider text-blue-600 dark:text-blue-400">
+                Simple 3-Step Rescue
+              </span>
+              <h2 className="text-3xl font-bold mt-2 mb-3">
+                Get back on the road in 3 simple steps
+              </h2>
+              <p className="text-zinc-600 dark:text-zinc-400 text-base">
+                Designed to feel as effortless and transparent as ordering a ride.
+              </p>
             </div>
 
-            <div className="grid md:grid-cols-3 gap-8">
+            <div className="grid md:grid-cols-3 gap-6">
               {[
-                { icon: MapPin, title: "1. Request Help", desc: "Share your location and vehicle issue with one tap." },
-                { icon: Clock, title: "2. Get Matched", desc: "A nearby verified mechanic accepts your request instantly." },
-                { icon: Wrench, title: "3. Back on Track", desc: "Track your mechanic's live location until they arrive and fix your vehicle." }
+                {
+                  icon: MapPin,
+                  title: '1. Pin Location & Issue',
+                  desc: 'Select your registered vehicle, breakdown type, and live GPS location on the interactive map.',
+                },
+                {
+                  icon: Clock,
+                  title: '2. Geo-Ranked Match',
+                  desc: 'Our PostGIS engine evaluates distance and rating to dispatch the best specialist within 50 km.',
+                },
+                {
+                  icon: Wrench,
+                  title: '3. Track Live Until Fixed',
+                  desc: 'Follow your mechanic’s live GPS movement, road route, and real-time milestone updates until completion.',
+                },
               ].map((step, i) => (
-                <motion.div 
+                <motion.div
                   initial={{ opacity: 0, y: 20 }}
                   whileInView={{ opacity: 1, y: 0 }}
                   viewport={{ once: true }}
-                  transition={{ delay: i * 0.2 }}
+                  transition={{ delay: i * 0.12 }}
                   key={i}
-                  className="relative group"
                 >
-                  <Card className="border-none shadow-lg bg-white/50 dark:bg-zinc-950/50 backdrop-blur-sm group-hover:bg-white dark:group-hover:bg-zinc-900 transition-colors h-full">
-                    <CardContent className="pt-8 text-center px-6 pb-8 space-y-4">
-                      <div className="mx-auto w-16 h-16 bg-primary/10 text-primary rounded-2xl flex items-center justify-center mb-6">
-                        <step.icon className="w-8 h-8" />
+                  <Card className="border border-zinc-200/80 dark:border-zinc-800 shadow-sm bg-white dark:bg-zinc-950 h-full">
+                    <CardContent className="pt-7 text-center px-6 pb-7 space-y-3">
+                      <div className="mx-auto w-12 h-12 bg-primary/10 text-primary rounded-2xl flex items-center justify-center mb-3">
+                        <step.icon className="w-6 h-6" />
                       </div>
-                      <h3 className="text-xl font-bold">{step.title}</h3>
-                      <p className="text-zinc-600 dark:text-zinc-400">{step.desc}</p>
+                      <h3 className="text-lg font-bold">{step.title}</h3>
+                      <p className="text-zinc-600 dark:text-zinc-400 text-sm leading-relaxed">
+                        {step.desc}
+                      </p>
                     </CardContent>
                   </Card>
                 </motion.div>
@@ -124,87 +252,190 @@ export default function LandingPage() {
           </div>
         </section>
 
-        {/* FEATURES SECTION */}
-        <section id="features" className="py-24 bg-white dark:bg-zinc-950">
-          <div className="container mx-auto px-4">
-            <div className="flex flex-col md:flex-row gap-16 items-center">
-              <div className="flex-1 space-y-8">
-                <h2 className="text-3xl md:text-4xl font-bold leading-tight">
-                  Everything you need in an emergency
-                </h2>
-                <div className="space-y-6">
+        {/* FEATURES SECTION WITH REAL INTERACTIVE DISPATCH SHOWCASE */}
+        <section id="features" className="py-20 bg-white dark:bg-zinc-950">
+          <div className="max-w-6xl mx-auto px-6 sm:px-8">
+            <div className="grid lg:grid-cols-12 gap-10 lg:gap-12 items-center">
+              <div className="lg:col-span-6 space-y-7">
+                <div className="space-y-3">
+                  <span className="text-xs font-semibold uppercase tracking-wider text-blue-600 dark:text-blue-400">
+                    Built for Emergencies
+                  </span>
+                  <h2 className="text-3xl font-bold leading-tight">
+                    Everything you need when stranded on the road
+                  </h2>
+                  <p className="text-muted-foreground text-sm sm:text-base leading-relaxed">
+                    From automatic specialist matching to live route telemetry, RescueRoad replaces anxious waiting with complete visibility.
+                  </p>
+                </div>
+
+                <div className="space-y-5">
                   {[
-                    { icon: Shield, title: "Verified Professionals", desc: "Every mechanic goes through a strict background check and skills verification." },
-                    { icon: MapPin, title: "Live GPS Tracking", desc: "See exactly where your mechanic is and their estimated time of arrival." },
-                    { icon: PhoneCall, title: "In-App Communication", desc: "Call or chat with your mechanic directly through our secure platform." },
-                    { icon: Car, title: "All Vehicle Types", desc: "From sedans and SUVs to motorcycles. We have experts for every vehicle." }
+                    {
+                      icon: Shield,
+                      title: 'Verified Professionals',
+                      desc: 'Every mechanic and towing operator provides verified business credentials and service specialties.',
+                    },
+                    {
+                      icon: MapPin,
+                      title: 'Live GPS Tracking & Route ETA',
+                      desc: 'Watch your mechanic approach on a live street map with real-time road distance and arrival minutes.',
+                    },
+                    {
+                      icon: PhoneCall,
+                      title: 'Direct Call & Status Alerts',
+                      desc: 'Instant notifications at every stage plus one-tap direct calling with your assigned mechanic.',
+                    },
+                    {
+                      icon: Car,
+                      title: 'All Vehicle Types Supported',
+                      desc: 'Hatchbacks, sedans, SUVs, motorcycles, EVs, and commercial vehicles in one garage profile.',
+                    },
                   ].map((feature, i) => (
-                    <div key={i} className="flex gap-4">
-                      <div className="shrink-0 mt-1">
-                        <div className="w-10 h-10 bg-primary/10 rounded-full flex items-center justify-center text-primary">
+                    <div key={i} className="flex gap-3.5">
+                      <div className="shrink-0 mt-0.5">
+                        <div className="w-10 h-10 bg-primary/10 rounded-xl flex items-center justify-center text-primary">
                           <feature.icon className="w-5 h-5" />
                         </div>
                       </div>
                       <div>
-                        <h4 className="text-lg font-bold mb-1">{feature.title}</h4>
-                        <p className="text-zinc-600 dark:text-zinc-400">{feature.desc}</p>
+                        <h4 className="text-base font-semibold mb-0.5">{feature.title}</h4>
+                        <p className="text-sm text-zinc-600 dark:text-zinc-400 leading-relaxed">
+                          {feature.desc}
+                        </p>
                       </div>
                     </div>
                   ))}
                 </div>
               </div>
-              <div className="flex-1 w-full">
-                {/* Mockup visualization - can use an image or CSS graphic */}
-                <div className="relative rounded-3xl overflow-hidden bg-gradient-to-tr from-zinc-100 to-zinc-200 dark:from-zinc-900 dark:to-zinc-800 aspect-[4/5] md:aspect-square flex items-center justify-center border border-zinc-200 dark:border-zinc-800 shadow-2xl">
-                    <div className="w-[70%] h-[80%] bg-white dark:bg-zinc-950 rounded-[2rem] shadow-xl border-4 border-zinc-300 dark:border-zinc-800 overflow-hidden relative">
-                      <div className="absolute top-0 inset-x-0 h-24 bg-gradient-to-b from-primary/20 to-transparent"></div>
-                      <div className="p-6 space-y-6 mt-4">
-                         <div className="flex items-center gap-4">
-                           <div className="w-12 h-12 bg-zinc-200 dark:bg-zinc-800 rounded-full"></div>
-                           <div className="space-y-2">
-                             <div className="w-24 h-4 bg-zinc-200 dark:bg-zinc-800 rounded"></div>
-                             <div className="w-32 h-3 bg-zinc-200 dark:bg-zinc-800 rounded"></div>
-                           </div>
-                         </div>
-                         <div className="w-full h-48 bg-zinc-100 dark:bg-zinc-900 rounded-xl relative overflow-hidden">
-                           <div className="absolute inset-0 flex items-center justify-center">
-                              <MapPin className="w-8 h-8 text-primary absolute animate-bounce" />
-                           </div>
-                         </div>
-                         <div className="space-y-3">
-                            <div className="w-full h-10 bg-primary/20 rounded-lg"></div>
-                            <div className="w-full h-10 bg-zinc-100 dark:bg-zinc-900 rounded-lg"></div>
-                         </div>
-                      </div>
-                    </div>
+
+              <div className="lg:col-span-6 w-full">
+                <LiveDispatchShowcase />
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* ABOUT RESCUEROAD SECTION */}
+        <section className="py-20 bg-zinc-50 dark:bg-zinc-900 border-y border-zinc-200 dark:border-zinc-800">
+          <div className="max-w-6xl mx-auto px-6 sm:px-8">
+            <div className="grid lg:grid-cols-12 gap-10 items-center">
+              <div className="lg:col-span-6 space-y-5">
+                <div className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-blue-600 dark:text-blue-400">
+                  <Compass className="w-4 h-4" /> About RescueRoad
                 </div>
+                <h2 className="text-3xl font-bold tracking-tight leading-snug">
+                  Engineered to eliminate roadside helplessness
+                </h2>
+                <p className="text-muted-foreground text-sm sm:text-base leading-relaxed">
+                  RescueRoad was created so no driver has to rely on blind phone calls or unverified towing rates when their vehicle stops unexpectedly. We pair geospatial matching with real-time telemetry to connect motorists and local garages transparently.
+                </p>
+                <div className="flex flex-wrap gap-3 pt-1">
+                  <Link href="/about">
+                    <Button className="rounded-full px-6">
+                      Read Full Story <ArrowRight className="w-4 h-4 ml-2" />
+                    </Button>
+                  </Link>
+                  <Link href="/pricing">
+                    <Button variant="outline" className="rounded-full px-6 bg-white dark:bg-zinc-950">
+                      Pricing &amp; Offers
+                    </Button>
+                  </Link>
+                </div>
+              </div>
+
+              <div className="lg:col-span-6 grid sm:grid-cols-2 gap-4">
+                {[
+                  {
+                    icon: MapPin,
+                    title: 'PostGIS Spatial Radius',
+                    desc: 'Sub-second discovery across mechanics within 50 km.',
+                  },
+                  {
+                    icon: Sliders,
+                    title: '60 / 40 Smart Ranking',
+                    desc: 'Balances proximity and verified rating automatically.',
+                  },
+                  {
+                    icon: Route,
+                    title: 'OSRM Live Routing',
+                    desc: 'Real road paths and live ETA updates every few seconds.',
+                  },
+                  {
+                    icon: Shield,
+                    title: 'Verified Partner Network',
+                    desc: 'Trusted garages and specialists with clear accountability.',
+                  },
+                ].map((item) => (
+                  <div
+                    key={item.title}
+                    className="p-5 rounded-2xl bg-white dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 space-y-2"
+                  >
+                    <div className="w-9 h-9 rounded-lg bg-primary/10 text-primary flex items-center justify-center">
+                      <item.icon className="w-4 h-4" />
+                    </div>
+                    <h3 className="font-semibold text-sm">{item.title}</h3>
+                    <p className="text-xs text-muted-foreground leading-relaxed">{item.desc}</p>
+                  </div>
+                ))}
               </div>
             </div>
           </div>
         </section>
 
         {/* TESTIMONIALS */}
-        <section id="testimonials" className="py-24 bg-zinc-50 dark:bg-zinc-900">
-          <div className="container mx-auto px-4 text-center">
-            <h2 className="text-3xl md:text-4xl font-bold mb-16">Trusted by thousands of drivers</h2>
-            <div className="grid md:grid-cols-3 gap-8">
+        <section id="testimonials" className="py-20 bg-white dark:bg-zinc-950">
+          <div className="max-w-6xl mx-auto px-6 sm:px-8">
+            <div className="text-center max-w-xl mx-auto mb-12">
+              <h2 className="text-3xl font-bold mb-3">
+                Trusted by drivers &amp; local workshops
+              </h2>
+              <p className="text-muted-foreground text-sm sm:text-base">
+                Real experiences from commuters, highway travelers, and verified service partners.
+              </p>
+            </div>
+            <div className="grid md:grid-cols-3 gap-6">
               {[
-                { name: "Sarah Jenkins", role: "Daily Commuter", review: "My battery died in the middle of nowhere. Requested help and a mechanic was there in 15 minutes. Absolute lifesaver!" },
-                { name: "Michael Chang", role: "Roadtrip Enthusiast", review: "Got a flat tire on the highway. The app showed me exactly where the mechanic was. Seamless experience." },
-                { name: "David Roberts", role: "Mechanic", review: "As a mechanic, this platform has doubled my business. The routing and payment systems are flawless." }
+                {
+                  name: 'Ananya Verma',
+                  role: 'Daily Commuter • Noida',
+                  review:
+                    'My car battery died late evening near Sector 62. RescueRoad matched a mechanic within seconds and I could track his arrival live on the map.',
+                },
+                {
+                  name: 'Rohan Malhotra',
+                  role: 'Highway Traveler • Delhi-Jaipur NH48',
+                  review:
+                    'Got a sidewall puncture on the expressway. Seeing the exact ETA and upfront pricing gave me complete peace of mind while waiting.',
+                },
+                {
+                  name: 'Vikram Singh',
+                  role: 'Partner Mechanic • Singh Auto Care',
+                  review:
+                    'Going online on RescueRoad brings verified breakdowns directly to my shop with exact GPS pins—zero wasted calls or confusion.',
+                },
               ].map((test, i) => (
-                <Card key={i} className="bg-white dark:bg-zinc-950 text-left border-zinc-200 dark:border-zinc-800">
-                  <CardContent className="pt-8">
-                    <div className="flex gap-1 mb-4 text-amber-500">
-                      {[1,2,3,4,5].map(star => <Star key={star} className="w-4 h-4 fill-current" />)}
+                <Card
+                  key={i}
+                  className="bg-zinc-50/70 dark:bg-zinc-900/60 text-left border-zinc-200 dark:border-zinc-800 flex flex-col justify-between"
+                >
+                  <CardContent className="pt-6 pb-6 flex flex-col justify-between h-full gap-6">
+                    <div>
+                      <div className="flex gap-1 mb-3 text-amber-500">
+                        {[1, 2, 3, 4, 5].map((star) => (
+                          <Star key={star} className="w-4 h-4 fill-current" />
+                        ))}
+                      </div>
+                      <p className="text-zinc-600 dark:text-zinc-300 text-sm leading-relaxed">
+                        &quot;{test.review}&quot;
+                      </p>
                     </div>
-                    <p className="text-zinc-600 dark:text-zinc-400 mb-6 italic">&quot;{test.review}&quot;</p>
-                    <div className="flex items-center gap-3">
-                      <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center font-bold text-primary">
+                    <div className="flex items-center gap-3 pt-2 border-t border-zinc-200/70 dark:border-zinc-800">
+                      <div className="w-9 h-9 rounded-full bg-primary/10 flex items-center justify-center font-bold text-sm text-primary shrink-0">
                         {test.name.charAt(0)}
                       </div>
                       <div>
-                        <p className="font-bold text-sm">{test.name}</p>
+                        <p className="font-semibold text-sm">{test.name}</p>
                         <p className="text-xs text-muted-foreground">{test.role}</p>
                       </div>
                     </div>
@@ -216,19 +447,28 @@ export default function LandingPage() {
         </section>
 
         {/* CTA SECTION */}
-        <section className="py-24 relative overflow-hidden">
-          <div className="absolute inset-0 bg-primary/5 dark:bg-primary/10"></div>
-          <div className="container mx-auto px-4 relative z-10 text-center max-w-3xl">
-            <h2 className="text-4xl md:text-5xl font-bold mb-6">Ready to hit the road with peace of mind?</h2>
-            <p className="text-xl text-zinc-600 dark:text-zinc-400 mb-10">Sign up today and never worry about vehicle breakdowns again. It takes less than a minute.</p>
-            <Link href="/register">
-              <Button size="lg" className="h-14 px-10 text-lg rounded-full">
-                Get Started Now
-              </Button>
-            </Link>
+        <section className="py-20 bg-zinc-50 dark:bg-zinc-900 border-t border-zinc-200 dark:border-zinc-800">
+          <div className="max-w-3xl mx-auto px-6 sm:px-8 text-center">
+            <h2 className="text-3xl sm:text-4xl font-bold mb-4">
+              Ready to hit the road with peace of mind?
+            </h2>
+            <p className="text-base sm:text-lg text-zinc-600 dark:text-zinc-400 mb-8">
+              Create your free driver or mechanic partner account in less than a minute.
+            </p>
+            <div className="flex flex-wrap justify-center gap-3.5">
+              <Link href="/register">
+                <Button size="lg" className="h-12 px-8 text-base rounded-full">
+                  Get Started Now <ArrowRight className="w-4 h-4 ml-2" />
+                </Button>
+              </Link>
+              <Link href="/pricing">
+                <Button size="lg" variant="outline" className="h-12 px-8 text-base rounded-full bg-white dark:bg-zinc-950">
+                  View Pricing &amp; Offers
+                </Button>
+              </Link>
+            </div>
           </div>
         </section>
-
       </main>
 
       <Footer />
