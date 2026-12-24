@@ -1,11 +1,29 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState, useTransition } from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { Button } from '@/components/ui/button'
-import { Menu, X } from 'lucide-react'
 import Image from 'next/image'
+import { Button } from '@/components/ui/button'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuGroup,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
+import {
+  LayoutDashboard,
+  LogOut,
+  Menu,
+  User as UserIcon,
+  X,
+  ChevronDown,
+} from 'lucide-react'
+import { signout } from '@/features/auth/actions'
+import type { BackendUser, UserRole } from '@/lib/api/types'
 
 const navLinks = [
   { href: '/features', label: 'Features' },
@@ -17,7 +35,53 @@ const navLinks = [
 
 export function Header() {
   const [mobileOpen, setMobileOpen] = useState(false)
+  const [sessionState, setSessionState] = useState<{
+    loaded: boolean
+    user: BackendUser | null
+    role: UserRole | null
+  }>({
+    loaded: false,
+    user: null,
+    role: null,
+  })
+  const [isPending, startTransition] = useTransition()
   const pathname = usePathname()
+
+  useEffect(() => {
+    let active = true
+    fetch('/api/auth/session', { cache: 'no-store' })
+      .then((res) => (res.ok ? res.json() : { user: null, role: null }))
+      .then((data) => {
+        if (!active) return
+        setSessionState({
+          loaded: true,
+          user: data.user ?? null,
+          role: data.role ?? null,
+        })
+      })
+      .catch(() => {
+        if (!active) return
+        setSessionState({ loaded: true, user: null, role: null })
+      })
+    return () => {
+      active = false
+    }
+  }, [])
+
+  const user = sessionState.user
+  const role: UserRole = sessionState.role ?? 'customer'
+  const dashboardHref = `/${role}/dashboard`
+  const profileHref =
+    role === 'admin' ? '/admin/dashboard' : `/${role}/dashboard/settings`
+
+  const initials = user?.full_name
+    ? user.full_name
+        .split(' ')
+        .map((part) => part[0])
+        .join('')
+        .slice(0, 2)
+        .toUpperCase()
+    : 'U'
 
   return (
     <header className="fixed top-0 left-0 right-0 z-50 transition-all duration-300 border-b border-zinc-200/70 dark:border-white/10 bg-white/85 dark:bg-zinc-950/85 backdrop-blur-md">
@@ -55,14 +119,86 @@ export function Header() {
         </nav>
 
         <div className="flex items-center gap-2 sm:gap-3">
-          <Link href="/login" className="hidden sm:inline-flex">
-            <Button variant="ghost">Log in</Button>
-          </Link>
-          <Link href="/register">
-            <Button size="sm" className="sm:h-9 sm:px-4">
-              Get Started
-            </Button>
-          </Link>
+          {user ? (
+            <DropdownMenu>
+              <DropdownMenuTrigger className="inline-flex items-center gap-2.5 pl-1.5 pr-3 py-1 rounded-full border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 hover:bg-zinc-50 dark:hover:bg-zinc-800 transition-colors outline-none focus:ring-2 focus:ring-ring">
+                <div className="w-7 h-7 rounded-full bg-primary text-primary-foreground text-xs font-bold flex items-center justify-center">
+                  {initials}
+                </div>
+                <div className="hidden sm:flex flex-col items-start text-left leading-tight">
+                  <span className="text-xs font-semibold text-zinc-900 dark:text-zinc-100 max-w-[120px] truncate">
+                    {user.full_name}
+                  </span>
+                  <span className="text-[10px] capitalize text-muted-foreground">
+                    {role}
+                  </span>
+                </div>
+                <ChevronDown className="w-3.5 h-3.5 text-muted-foreground hidden sm:block" />
+              </DropdownMenuTrigger>
+              <DropdownMenuContent className="w-60" align="end">
+                <DropdownMenuGroup>
+                  <DropdownMenuLabel className="font-normal">
+                    <div className="flex flex-col space-y-1">
+                      <div className="flex items-center justify-between gap-2">
+                        <p className="text-sm font-semibold leading-none truncate">
+                          {user.full_name}
+                        </p>
+                        <span className="text-[10px] font-semibold uppercase px-2 py-0.5 rounded-full bg-primary/10 text-primary">
+                          {role}
+                        </span>
+                      </div>
+                      <p className="text-xs leading-none text-muted-foreground truncate">
+                        {user.email}
+                      </p>
+                    </div>
+                  </DropdownMenuLabel>
+                </DropdownMenuGroup>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem
+                  render={<Link href={profileHref} />}
+                  className="flex items-center gap-2 cursor-pointer"
+                >
+                  <UserIcon className="w-4 h-4" />
+                  My Profile
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  render={<Link href={dashboardHref} />}
+                  className="flex items-center gap-2 cursor-pointer"
+                >
+                  <LayoutDashboard className="w-4 h-4" />
+                  Go to Dashboard
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem
+                  variant="destructive"
+                  disabled={isPending}
+                  onClick={() =>
+                    startTransition(async () => {
+                      await signout()
+                    })
+                  }
+                  className="cursor-pointer text-red-500 hover:text-red-600 flex items-center gap-2"
+                >
+                  <LogOut className="w-4 h-4" />
+                  Log out
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          ) : sessionState.loaded ? (
+            <>
+              <Link href="/login" className="hidden sm:inline-flex">
+                <Button variant="ghost">Log in</Button>
+              </Link>
+              <Link href="/register">
+                <Button size="sm" className="sm:h-9 sm:px-4">
+                  Get Started
+                </Button>
+              </Link>
+            </>
+          ) : (
+            <div className="h-9 w-28 rounded-full bg-zinc-100 dark:bg-zinc-900 animate-pulse" />
+          )}
+
           <button
             type="button"
             aria-label={mobileOpen ? 'Close navigation menu' : 'Open navigation menu'}
@@ -87,14 +223,37 @@ export function Header() {
             </Link>
           ))}
           <div className="pt-2 border-t border-zinc-200 dark:border-zinc-800 flex gap-2">
-            <Link href="/login" className="flex-1" onClick={() => setMobileOpen(false)}>
-              <Button variant="outline" className="w-full">
-                Log in
-              </Button>
-            </Link>
-            <Link href="/register" className="flex-1" onClick={() => setMobileOpen(false)}>
-              <Button className="w-full">Sign Up</Button>
-            </Link>
+            {user ? (
+              <>
+                <Link
+                  href={profileHref}
+                  className="flex-1"
+                  onClick={() => setMobileOpen(false)}
+                >
+                  <Button variant="outline" className="w-full">
+                    My Profile
+                  </Button>
+                </Link>
+                <Link
+                  href={dashboardHref}
+                  className="flex-1"
+                  onClick={() => setMobileOpen(false)}
+                >
+                  <Button className="w-full">Dashboard</Button>
+                </Link>
+              </>
+            ) : (
+              <>
+                <Link href="/login" className="flex-1" onClick={() => setMobileOpen(false)}>
+                  <Button variant="outline" className="w-full">
+                    Log in
+                  </Button>
+                </Link>
+                <Link href="/register" className="flex-1" onClick={() => setMobileOpen(false)}>
+                  <Button className="w-full">Sign Up</Button>
+                </Link>
+              </>
+            )}
           </div>
         </div>
       )}

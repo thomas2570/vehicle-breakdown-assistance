@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState, useTransition } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { Bell, Menu, User, ArrowLeftRight, CheckCheck, Clock, Wrench } from 'lucide-react'
+import { Bell, Menu, User, CheckCheck, Clock, Wrench, Settings, LogOut } from 'lucide-react'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -15,7 +15,7 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from '@/components/ui/sheet'
 import { SidebarNavContent } from '@/components/dashboard/Sidebar'
-import { signout, switchRole } from '@/features/auth/actions'
+import { signout } from '@/features/auth/actions'
 import type { BackendUser, BreakdownRequest, UserRole } from '@/lib/api/types'
 
 interface NotificationItem {
@@ -182,7 +182,11 @@ export function DashboardHeader({
 
   useEffect(() => {
     Promise.resolve().then(() => fetchNotifications())
-    const interval = setInterval(fetchNotifications, 6000)
+    const interval = setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        fetchNotifications()
+      }
+    }, 12000)
     return () => clearInterval(interval)
   }, [fetchNotifications])
 
@@ -341,27 +345,10 @@ export function DashboardHeader({
               </DropdownMenuLabel>
             </DropdownMenuGroup>
             <DropdownMenuSeparator />
-            <DropdownMenuItem render={<Link href={settingsHref} />}>
-              Settings
+            <DropdownMenuItem render={<Link href={settingsHref} />} className="flex items-center gap-2">
+              <Settings className="w-3.5 h-3.5" />
+              Profile &amp; Settings
             </DropdownMenuItem>
-            <DropdownMenuSeparator />
-            {(['customer', 'mechanic', 'admin'] as UserRole[])
-              .filter((r) => r !== role)
-              .map((targetRole) => (
-                <DropdownMenuItem
-                  key={targetRole}
-                  disabled={isPending}
-                  onClick={() =>
-                    startTransition(async () => {
-                      await switchRole(targetRole)
-                    })
-                  }
-                  className="cursor-pointer flex items-center gap-2 capitalize"
-                >
-                  <ArrowLeftRight className="w-3.5 h-3.5" />
-                  Switch to {targetRole}
-                </DropdownMenuItem>
-              ))}
             <DropdownMenuSeparator />
             <DropdownMenuItem
               variant="destructive"
@@ -371,8 +358,9 @@ export function DashboardHeader({
                   await signout()
                 })
               }
-              className="cursor-pointer text-red-500 hover:text-red-600"
+              className="cursor-pointer text-red-500 hover:text-red-600 flex items-center gap-2"
             >
+              <LogOut className="w-3.5 h-3.5" />
               Log out
             </DropdownMenuItem>
           </DropdownMenuContent>

@@ -126,12 +126,29 @@ export default function RequestHelpPage() {
     fetchVehicles()
   }, [])
 
-  // Auto-detect GPS and populate the map on page load like Uber/Rapido
+  // Auto-detect GPS and populate the map immediately without blocking UI
   useEffect(() => {
     Promise.resolve().then(() => {
-      acquireGps(true)
+      setLocation(DEFAULT_COORDS)
+      setLocationSource('fallback')
+      loadNearby(DEFAULT_COORDS.lat, DEFAULT_COORDS.lng)
+      if ('geolocation' in navigator) {
+        navigator.geolocation.getCurrentPosition(
+          async (position) => {
+            const coords = {
+              lat: position.coords.latitude,
+              lng: position.coords.longitude,
+            }
+            setLocation(coords)
+            setLocationSource('gps')
+            await loadNearby(coords.lat, coords.lng)
+          },
+          () => {},
+          { enableHighAccuracy: false, maximumAge: 60000, timeout: 6000 }
+        )
+      }
     })
-  }, [acquireGps])
+  }, [loadNearby])
 
   // Refresh nearby mechanics' live GPS positions every 5s
   useEffect(() => {
