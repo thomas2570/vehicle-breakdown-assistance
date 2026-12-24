@@ -6,9 +6,9 @@ import { updatePassword } from '@/features/auth/actions'
 export default function ResetPasswordPage() {
   const [error, setError] = useState<string | null>(null)
 
-  const handleSubmit = async (formData: FormData) => {
+  const handleSubmit = async () => {
     setError(null)
-    const res = await updatePassword(formData)
+    const res = await updatePassword()
     if (res?.error) {
       setError(res.error)
     }

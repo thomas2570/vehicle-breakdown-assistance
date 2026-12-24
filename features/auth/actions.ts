@@ -1,124 +1,184 @@
 'use server'
 
-import { createClient } from '@/lib/supabase/server'
 import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
+import { backendFetch } from '@/lib/api/backend'
+import {
+  clearSessionCookies,
+  setSessionCookies,
+} from '@/lib/api/session'
+import type {
+  BackendUser,
+  Provider,
+  ServiceType,
+  TokenResponse,
+  UserRole,
+} from '@/lib/api/types'
 
 export async function login(formData: FormData) {
-  const supabase = await createClient()
+  const identifier = ((formData.get('email') as string) || '').trim()
+  const password = (formData.get('password') as string) || ''
+  const roleRaw = (formData.get('role') as string) || 'customer'
+  const role: UserRole =
+    roleRaw === 'mechanic' || roleRaw === 'admin' ? roleRaw : 'customer'
 
-  const data = {
-    email: (formData.get('email') as string).trim(),
-    password: formData.get('password') as string,
+  if (!identifier || !password) {
+    return { error: 'Email/phone and password are required.' }
   }
 
-  const { error } = await supabase.auth.signInWithPassword(data)
+  const body = new URLSearchParams()
+  body.set('username', identifier)
+  body.set('password', password)
 
-  if (error) {
-    return { error: error.message }
+  const { data: tokenData, error: loginError } = await backendFetch<TokenResponse>(
+    '/api/v1/auth/login',
+    {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/x-www-form-urlencoded',
+      },
+      body,
+    }
+  )
+
+  if (loginError || !tokenData?.access_token) {
+    return { error: loginError || 'Invalid email/phone or password' }
   }
 
+  let providerId: number | null = null
+
+  if (role === 'mechanic') {
+    const { data: user } = await backendFetch<BackendUser>('/api/v1/auth/me', {
+      token: tokenData.access_token,
+    })
+    const { data: providers } = await backendFetch<Provider[]>('/api/v1/providers', {
+      token: tokenData.access_token,
+    })
+    if (user && providers) {
+      const normalized = user.phone.replace(/\s+/g, '')
+      const match = providers.find((p) => p.phone.replace(/\s+/g, '') === normalized)
+      if (match) providerId = match.id
+    }
+  }
+
+  await setSessionCookies(tokenData.access_token, role, providerId)
   revalidatePath('/', 'layout')
-  redirect('/')
+  redirect(`/${role}/dashboard`)
 }
 
 export async function signup(formData: FormData) {
-  const supabase = await createClient()
-  
-  const email = (formData.get('email') as string).trim()
-  const password = formData.get('password') as string
-  const role = formData.get('role') as string || 'customer'
-  const fullName = formData.get('full_name') as string
-  const phone = formData.get('phone') as string
-  const shopName = formData.get('shop_name') as string
+  const full_name = ((formData.get('full_name') as string) || '').trim()
+  const email = ((formData.get('email') as string) || '').trim()
+  const phone = ((formData.get('phone') as string) || '').trim()
+  const password = (formData.get('password') as string) || ''
+  const roleRaw = (formData.get('role') as string) || 'customer'
+  const role: UserRole =
+    roleRaw === 'mechanic' || roleRaw === 'admin' ? roleRaw : 'customer'
 
-  // 1. Sign up the user (this logs them in automatically if enable_confirmations=false)
-  const { error: signUpError } = await supabase.auth.signUp({
-    email,
-    password,
-    options: {
-      data: {
-        full_name: fullName,
-        phone: phone,
-        role: role,
-        ...(shopName && { shop_name: shopName })
+  const shop_name = ((formData.get('shop_name') as string) || '').trim()
+  const service_type =
+    ((formData.get('service_type') as string) as ServiceType) || 'MECHANIC'
+  const latRaw = formData.get('latitude') as string | null
+  const lngRaw = formData.get('longitude') as string | null
+  const latitude = latRaw ? parseFloat(latRaw) : 28.6139
+  const longitude = lngRaw ? parseFloat(lngRaw) : 77.209
+
+  if (password.length < 8) {
+    return { error: 'Password must be at least 8 characters long.' }
+  }
+
+  if (phone.length < 10) {
+    return { error: 'Phone number must be at least 10 characters.' }
+  }
+
+  const { error: registerError } = await backendFetch<BackendUser>(
+    '/api/v1/auth/register',
+    {
+      method: 'POST',
+      body: JSON.stringify({
+        full_name,
+        email,
+        phone,
+        password,
+      }),
+    }
+  )
+
+  if (registerError) {
+    return { error: registerError }
+  }
+
+  // Log the user in right away to get a JWT from FastAPI
+  const loginBody = new URLSearchParams()
+  loginBody.set('username', email)
+  loginBody.set('password', password)
+
+  const { data: tokenData, error: loginError } = await backendFetch<TokenResponse>(
+    '/api/v1/auth/login',
+    {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/x-www-form-urlencoded',
       },
-    },
-  })
+      body: loginBody,
+    }
+  )
 
-  if (signUpError) {
-    return { error: typeof signUpError.message === 'string' ? signUpError.message : JSON.stringify(signUpError) }
+  if (loginError || !tokenData?.access_token) {
+    return { error: loginError || 'Account created! Please log in.' }
   }
 
-  // 2. Trigger Phone Verification SMS
-  // We call updateUser with the phone number, which triggers a 6-digit SMS code
-  const { error: updateError } = await supabase.auth.updateUser({
-    phone: phone
-  })
+  let providerId: number | null = null
 
-  if (updateError) {
-    return { error: `Signup succeeded, but failed to send SMS: ${updateError.message || JSON.stringify(updateError)}` }
+  if (role === 'mechanic' && shop_name) {
+    const { data: providerData } = await backendFetch<Provider>('/api/v1/providers', {
+      method: 'POST',
+      token: tokenData.access_token,
+      body: JSON.stringify({
+        business_name: shop_name,
+        contact_name: full_name,
+        phone,
+        service_type,
+        latitude: Number.isFinite(latitude) ? latitude : 28.6139,
+        longitude: Number.isFinite(longitude) ? longitude : 77.209,
+      }),
+    })
+    if (providerData?.id) {
+      providerId = providerData.id
+    }
   }
 
-  return { success: true }
-}
-
-export async function verifyPhone(formData: FormData) {
-  const supabase = await createClient()
-  const phone = formData.get('phone') as string
-  const token = formData.get('token') as string
-
-  const { error } = await supabase.auth.verifyOtp({
-    phone,
-    token,
-    type: 'phone_change'
-  })
-
-  if (error) {
-    return { error: error.message }
-  }
-
+  await setSessionCookies(tokenData.access_token, role, providerId)
   revalidatePath('/', 'layout')
-  redirect('/')
+  redirect(`/${role}/dashboard`)
 }
 
-export async function resetPassword(formData: FormData) {
-  const supabase = await createClient()
-  const email = formData.get('email') as string
-
-  // Get the origin for the redirect URL
-  const origin = process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000'
-
-  const { error } = await supabase.auth.resetPasswordForEmail(email, {
-    redirectTo: `${origin}/auth/callback?next=/reset-password`,
-  })
-
-  if (error) {
-    return { error: error.message }
-  }
-
-  return { success: true }
-}
-
-export async function updatePassword(formData: FormData) {
-  const supabase = await createClient()
-  const password = formData.get('password') as string
-
-  const { error } = await supabase.auth.updateUser({
-    password: password
-  })
-
-  if (error) {
-    return { error: error.message }
-  }
-
+export async function switchRole(role: UserRole) {
+  const { getToken, getProviderId } = await import('@/lib/api/session')
+  const token = await getToken()
+  if (!token) redirect('/login')
+  const providerId = await getProviderId()
+  await setSessionCookies(token, role, providerId)
   revalidatePath('/', 'layout')
-  redirect('/login')
+  redirect(`/${role}/dashboard`)
+}
+
+export async function resetPassword() {
+  return {
+    error:
+      'Password reset email flow is not yet enabled in the FastAPI backend. We can add it in the next step.',
+  }
+}
+
+export async function updatePassword() {
+  return {
+    error:
+      'Password update endpoint is not yet enabled in the FastAPI backend. We can add it in the next step.',
+  }
 }
 
 export async function signout() {
-  const supabase = await createClient()
-  await supabase.auth.signOut()
+  await clearSessionCookies()
   revalidatePath('/', 'layout')
   redirect('/login')
 }

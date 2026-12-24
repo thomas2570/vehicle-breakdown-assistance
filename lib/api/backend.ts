@@ -1,0 +1,99 @@
+import { BACKEND_URL } from './config'
+
+export interface ApiResult<T> {
+  data: T | null
+  error: string | null
+  status: number
+}
+
+export function extractErrorMessage(payload: unknown, fallback = 'Request failed'): string {
+  if (!payload || typeof payload !== 'object') return fallback
+  const obj = payload as Record<string, unknown>
+
+  if (typeof obj.detail === 'string') return obj.detail
+  if (obj.detail && typeof obj.detail === 'object') {
+    if (Array.isArray(obj.detail)) {
+      const first = obj.detail[0] as Record<string, unknown> | undefined
+      if (first?.msg) {
+        const loc = Array.isArray(first.loc) ? first.loc.slice(1).join('.') : ''
+        return loc ? `${loc}: ${String(first.msg)}` : String(first.msg)
+      }
+    } else {
+      const detailObj = obj.detail as Record<string, unknown>
+      if (typeof detailObj.message === 'string') return detailObj.message
+    }
+  }
+  if (typeof obj.message === 'string') return obj.message
+  if (typeof obj.error === 'string') return obj.error
+  return fallback
+}
+
+export async function backendFetch<T>(
+  path: string,
+  options: RequestInit & { token?: string | null } = {}
+): Promise<ApiResult<T>> {
+  const { token, headers: customHeaders, ...rest } = options
+  const headers = new Headers(customHeaders)
+
+  if (token) {
+    headers.set('Authorization', `Bearer ${token}`)
+  }
+
+  if (rest.body && !(rest.body instanceof FormData) && !(rest.body instanceof URLSearchParams) && !headers.has('Content-Type')) {
+    headers.set('Content-Type', 'application/json')
+  }
+
+  try {
+    const response = await fetch(`${BACKEND_URL}${path}`, {
+      ...rest,
+      headers,
+      cache: rest.cache ?? 'no-store',
+    })
+
+    if (response.status === 204) {
+      return { data: null, error: null, status: 204 }
+    }
+
+    const text = await response.text()
+    let parsed: unknown = null
+    if (text) {
+      try {
+        parsed = JSON.parse(text)
+      } catch {
+        parsed = { detail: text }
+      }
+    }
+
+    if (!response.ok) {
+      return {
+        data: null,
+        error: extractErrorMessage(parsed, `Backend error (${response.status})`),
+        status: response.status,
+      }
+    }
+
+    return {
+      data: parsed as T,
+      error: null,
+      status: response.status,
+    }
+  } catch (err) {
+    const message = err instanceof Error ? err.message : 'Unable to reach backend server'
+    return {
+      data: null,
+      error: `Backend connection failed (${BACKEND_URL}): ${message}`,
+      status: 503,
+    }
+  }
+}
+
+export function parseDistanceKm(distanceStr: string | number | null | undefined): number {
+  if (typeof distanceStr === 'number') return distanceStr
+  if (!distanceStr) return 0
+  const trimmed = distanceStr.trim().toLowerCase()
+  const numeric = parseFloat(trimmed)
+  if (Number.isNaN(numeric)) return 0
+  if (trimmed.endsWith('km')) return numeric
+  if (trimmed.endsWith('m')) return numeric / 1000
+  return numeric
+}

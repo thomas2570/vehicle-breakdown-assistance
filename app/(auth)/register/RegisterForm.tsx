@@ -1,0 +1,241 @@
+'use client'
+
+import { useState } from 'react'
+import { signup } from '@/features/auth/actions'
+import Link from 'next/link'
+import { Eye, EyeOff } from 'lucide-react'
+import type { ServiceType } from '@/lib/api/types'
+
+const SERVICE_TYPES: { value: ServiceType; label: string }[] = [
+  { value: 'MECHANIC', label: 'General Mechanic' },
+  { value: 'TYRE_REPAIR', label: 'Tyre & Puncture Repair' },
+  { value: 'BATTERY', label: 'Battery Jumpstart / Replacement' },
+  { value: 'FUEL_DELIVERY', label: 'Fuel Delivery' },
+  { value: 'TOWING', label: 'Towing Service' },
+  { value: 'EV_CHARGING', label: 'EV Mobile Charging' },
+  { value: 'ROADSIDE_ASSISTANCE', label: 'Roadside Assistance' },
+]
+
+export function RegisterForm({
+  initialRole = 'customer',
+}: {
+  initialRole?: 'customer' | 'mechanic'
+}) {
+  const [error, setError] = useState<string | null>(null)
+  const [role, setRole] = useState<'customer' | 'mechanic'>(initialRole)
+  const [loading, setLoading] = useState(false)
+  const [showPassword, setShowPassword] = useState(false)
+  const [coords, setCoords] = useState<{ lat: number; lng: number } | null>(null)
+
+  const captureLocation = () => {
+    if (!('geolocation' in navigator)) return
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        setCoords({ lat: pos.coords.latitude, lng: pos.coords.longitude })
+      },
+      () => {
+        setError('Unable to read GPS location. Using default coordinates.')
+      }
+    )
+  }
+
+  const handleSignup = async (formData: FormData) => {
+    setError(null)
+    setLoading(true)
+    formData.append('role', role)
+    if (coords) {
+      formData.append('latitude', String(coords.lat))
+      formData.append('longitude', String(coords.lng))
+    }
+
+    const res = await signup(formData)
+    if (res?.error) {
+      setError(res.error)
+      setLoading(false)
+    }
+  }
+
+  return (
+    <div className="flex min-h-screen items-center justify-center p-4 bg-zinc-50 dark:bg-zinc-950">
+      <div className="w-full max-w-md p-8 space-y-6 bg-white dark:bg-zinc-900 rounded-2xl shadow-xl border border-zinc-100 dark:border-zinc-800">
+        <div className="space-y-2 text-center">
+          <h1 className="text-3xl font-bold tracking-tighter">Create an account</h1>
+          <p className="text-zinc-500 dark:text-zinc-400">
+            Enter your information to get started
+          </p>
+        </div>
+
+        {error && (
+          <div className="p-3 text-sm text-red-500 bg-red-50 dark:bg-red-950/50 rounded-lg">
+            {error}
+          </div>
+        )}
+
+        <form action={handleSignup} className="space-y-4">
+          <div className="flex rounded-md bg-zinc-100 p-1 dark:bg-zinc-800">
+            <button
+              type="button"
+              onClick={() => setRole('customer')}
+              className={`flex-1 rounded-md py-1.5 text-sm font-medium transition-all ${
+                role === 'customer'
+                  ? 'bg-white text-zinc-950 shadow dark:bg-zinc-900 dark:text-zinc-50'
+                  : 'text-zinc-500 dark:text-zinc-400'
+              }`}
+            >
+              Customer
+            </button>
+            <button
+              type="button"
+              onClick={() => setRole('mechanic')}
+              className={`flex-1 rounded-md py-1.5 text-sm font-medium transition-all ${
+                role === 'mechanic'
+                  ? 'bg-white text-zinc-950 shadow dark:bg-zinc-900 dark:text-zinc-50'
+                  : 'text-zinc-500 dark:text-zinc-400'
+              }`}
+            >
+              Mechanic
+            </button>
+          </div>
+
+          <div className="space-y-2">
+            <label className="text-sm font-medium leading-none" htmlFor="full_name">
+              Full Name
+            </label>
+            <input
+              id="full_name"
+              name="full_name"
+              type="text"
+              required
+              minLength={2}
+              className="flex h-10 w-full rounded-md border border-zinc-200 dark:border-zinc-800 bg-transparent px-3 py-2 text-sm placeholder:text-zinc-500 focus:outline-none focus:ring-2 focus:ring-zinc-950 dark:focus:ring-zinc-300"
+              placeholder="Rahul Sharma"
+            />
+          </div>
+
+          <div className="space-y-2">
+            <label className="text-sm font-medium leading-none" htmlFor="email">
+              Email
+            </label>
+            <input
+              id="email"
+              name="email"
+              type="email"
+              required
+              className="flex h-10 w-full rounded-md border border-zinc-200 dark:border-zinc-800 bg-transparent px-3 py-2 text-sm placeholder:text-zinc-500 focus:outline-none focus:ring-2 focus:ring-zinc-950 dark:focus:ring-zinc-300"
+              placeholder="m@example.com"
+            />
+          </div>
+
+          <div className="space-y-2">
+            <label className="text-sm font-medium leading-none" htmlFor="phone">
+              Phone Number
+            </label>
+            <input
+              id="phone"
+              name="phone"
+              type="tel"
+              required
+              minLength={10}
+              className="flex h-10 w-full rounded-md border border-zinc-200 dark:border-zinc-800 bg-transparent px-3 py-2 text-sm placeholder:text-zinc-500 focus:outline-none focus:ring-2 focus:ring-zinc-950 dark:focus:ring-zinc-300"
+              placeholder="9812345678"
+            />
+          </div>
+
+          {role === 'mechanic' && (
+            <>
+              <div className="space-y-2">
+                <label className="text-sm font-medium leading-none" htmlFor="shop_name">
+                  Shop / Business Name
+                </label>
+                <input
+                  id="shop_name"
+                  name="shop_name"
+                  type="text"
+                  required
+                  minLength={2}
+                  className="flex h-10 w-full rounded-md border border-zinc-200 dark:border-zinc-800 bg-transparent px-3 py-2 text-sm placeholder:text-zinc-500 focus:outline-none focus:ring-2 focus:ring-zinc-950 dark:focus:ring-zinc-300"
+                  placeholder="Delhi Roadside Mechanics"
+                />
+              </div>
+
+              <div className="space-y-2">
+                <label className="text-sm font-medium leading-none" htmlFor="service_type">
+                  Service Specialty
+                </label>
+                <select
+                  id="service_type"
+                  name="service_type"
+                  defaultValue="MECHANIC"
+                  className="flex h-10 w-full rounded-md border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-zinc-950 dark:focus:ring-zinc-300"
+                >
+                  {SERVICE_TYPES.map((st) => (
+                    <option key={st.value} value={st.value}>
+                      {st.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="flex items-center justify-between text-xs text-zinc-500">
+                <span>
+                  {coords
+                    ? `Shop GPS: ${coords.lat.toFixed(4)}, ${coords.lng.toFixed(4)}`
+                    : 'Shop GPS: Optional (defaults to city center)'}
+                </span>
+                <button
+                  type="button"
+                  onClick={captureLocation}
+                  className="underline hover:text-zinc-900 dark:hover:text-zinc-100"
+                >
+                  Use Current GPS
+                </button>
+              </div>
+            </>
+          )}
+
+          <div className="space-y-2">
+            <label className="text-sm font-medium leading-none" htmlFor="password">
+              Password (min 8 characters)
+            </label>
+            <div className="relative">
+              <input
+                id="password"
+                name="password"
+                type={showPassword ? 'text' : 'password'}
+                required
+                minLength={8}
+                className="flex h-10 w-full rounded-md border border-zinc-200 dark:border-zinc-800 bg-transparent px-3 py-2 pr-10 text-sm placeholder:text-zinc-500 focus:outline-none focus:ring-2 focus:ring-zinc-950 dark:focus:ring-zinc-300"
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword((prev) => !prev)}
+                aria-label={showPassword ? 'Hide password' : 'Show password'}
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-200"
+              >
+                {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+              </button>
+            </div>
+          </div>
+
+          <button
+            type="submit"
+            disabled={loading}
+            className="inline-flex items-center justify-center whitespace-nowrap rounded-md text-sm font-medium ring-offset-white transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-950 focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 bg-zinc-900 text-zinc-50 hover:bg-zinc-900/90 dark:bg-zinc-50 dark:text-zinc-900 dark:hover:bg-zinc-50/90 h-10 px-4 py-2 w-full mt-2"
+          >
+            {loading ? 'Creating Account...' : 'Sign Up'}
+          </button>
+        </form>
+
+        <div className="text-center text-sm">
+          Already have an account?{' '}
+          <Link
+            href="/login"
+            className="font-medium underline underline-offset-4 hover:text-zinc-900 dark:hover:text-zinc-50"
+          >
+            Sign in
+          </Link>
+        </div>
+      </div>
+    </div>
+  )
+}

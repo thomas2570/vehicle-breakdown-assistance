@@ -8,9 +8,9 @@ export default function ForgotPasswordPage() {
   const [error, setError] = useState<string | null>(null)
   const [success, setSuccess] = useState(false)
 
-  const handleSubmit = async (formData: FormData) => {
+  const handleSubmit = async () => {
     setError(null)
-    const res = await resetPassword(formData)
+    const res = await resetPassword()
     if (res?.error) {
       setError(res.error)
     } else {
@@ -31,7 +31,7 @@ export default function ForgotPasswordPage() {
         {success ? (
           <div className="space-y-4">
             <div className="p-4 text-sm text-green-700 bg-green-50 dark:bg-green-950/50 dark:text-green-400 rounded-lg border border-green-200 dark:border-green-900">
-              Check your email for a link to reset your password. If it doesn't appear within a few minutes, check your spam folder.
+              Check your email for a link to reset your password. If it doesn&apos;t appear within a few minutes, check your spam folder.
             </div>
             <Link 
               href="/login"
