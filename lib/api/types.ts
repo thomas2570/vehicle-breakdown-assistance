@@ -28,6 +28,7 @@ export type PaymentStatus =
   | 'ARRIVED'
   | 'CAPTURED'
   | 'DISPUTED'
+  | 'REFUNDED'
 
 export interface EnvironmentContextInfo {
   road_env: 'urban' | 'motorway' | 'remote'

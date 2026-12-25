@@ -1,6 +1,7 @@
 from datetime import datetime
+from typing import Literal
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 
 class AblationModelMetric(BaseModel):
@@ -78,3 +79,12 @@ class PrivacyCleanupResponse(BaseModel):
     retained_active_count: int
     anonymized_at: datetime
     policy_note: str
+
+
+class AdminUserRoleUpdate(BaseModel):
+    role: Literal["customer", "mechanic", "admin"]
+
+
+class AdminDisputeResolutionRequest(BaseModel):
+    resolution: Literal["RELEASE_TO_MECHANIC", "REFUND_CUSTOMER"]
+    admin_notes: str | None = Field(default=None, max_length=250)

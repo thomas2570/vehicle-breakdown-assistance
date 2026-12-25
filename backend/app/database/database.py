@@ -321,4 +321,55 @@ def ensure_database_ready() -> None:
                         text("ALTER TABLE breakdown_requests ADD COLUMN privacy_anonymized_at TIMESTAMP NULL")
                     )
 
+        _ensure_bootstrap_admin()
         _DB_INITIALIZED = True
+
+
+def _ensure_bootstrap_admin() -> None:
+    """
+    If ADMIN_EMAIL and ADMIN_PASSWORD are provided via environment variables,
+    ensure that user exists with the admin role cleanly (never hardcoding credentials).
+    """
+    admin_email = (settings.admin_email or "").strip().lower()
+    admin_pw = settings.admin_password or ""
+    if not admin_email or len(admin_pw) < 8 or SessionLocal is None:
+        return
+
+    try:
+        from sqlalchemy import func
+        from app.models.user import User
+        from app.security.password import hash_password, verify_password
+
+        db = SessionLocal()
+        try:
+            user = db.query(User).filter(func.lower(User.email) == admin_email).first()
+            if user is not None:
+                changed = False
+                if (user.role or "").lower() != "admin":
+                    user.role = "admin"
+                    changed = True
+                if not verify_password(admin_pw, user.password_hash):
+                    user.password_hash = hash_password(admin_pw)
+                    changed = True
+                if changed:
+                    db.commit()
+            else:
+                phone = "9000000000"
+                suffix = 0
+                while db.query(User).filter(User.phone == phone).first() is not None:
+                    suffix += 1
+                    phone = f"900000{suffix:04d}"
+                db.add(
+                    User(
+                        full_name="Platform Admin",
+                        email=admin_email,
+                        phone=phone,
+                        password_hash=hash_password(admin_pw),
+                        role="admin",
+                    )
+                )
+                db.commit()
+        finally:
+            db.close()
+    except Exception as exc:
+        logger.warning("Skipping optional ADMIN_EMAIL bootstrap: %s", exc)

@@ -1,4 +1,4 @@
-from sqlalchemy import or_
+from sqlalchemy import func, or_
 from sqlalchemy.orm import Session
 
 from app.models.user import User
@@ -10,12 +10,12 @@ def get_user_by_email(
     email: str,
 ) -> User | None:
     """
-    Find a user by email address.
+    Find a user by email address (case-insensitive).
     """
-
+    normalized = email.strip().lower()
     return (
         db.query(User)
-        .filter(User.email == email)
+        .filter(func.lower(User.email) == normalized)
         .first()
     )
 
@@ -30,7 +30,7 @@ def get_user_by_phone(
 
     return (
         db.query(User)
-        .filter(User.phone == phone)
+        .filter(User.phone == phone.strip())
         .first()
     )
 
@@ -40,15 +40,15 @@ def get_user_by_identifier(
     identifier: str,
 ) -> User | None:
     """
-    Find a user using either email or phone number.
+    Find a user using either email (case-insensitive) or phone number.
     """
-
+    cleaned = identifier.strip()
     return (
         db.query(User)
         .filter(
             or_(
-                User.email == identifier,
-                User.phone == identifier,
+                func.lower(User.email) == cleaned.lower(),
+                User.phone == cleaned,
             )
         )
         .first()
@@ -68,9 +68,9 @@ def create_user(
     """
 
     user = User(
-        full_name=full_name,
-        email=email,
-        phone=phone,
+        full_name=full_name.strip(),
+        email=email.strip().lower(),
+        phone=phone.strip(),
         password_hash=hash_password(password),
         role=role,
     )

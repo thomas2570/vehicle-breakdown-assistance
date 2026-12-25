@@ -21,7 +21,7 @@ export default async function AdminUsersPage() {
         </p>
       </div>
 
-      <AdminUsersTable users={users || []} />
+      <AdminUsersTable users={users || []} currentUserId={session.user.id} />
     </div>
   )
 }

@@ -11,6 +11,7 @@ import {
   BarChart3,
   ArrowRight,
   ShieldCheck,
+  Activity,
 } from 'lucide-react'
 import Link from 'next/link'
 
@@ -41,6 +42,11 @@ export default async function AdminDashboard() {
 
   const providersCount = allProviders.length
   const onlineProvidersCount = allProviders.filter((p) => p.is_available).length
+  const ratedProviders = allProviders.filter((p) => (p.rating || 0) > 0)
+  const avgFleetRating =
+    ratedProviders.length > 0
+      ? (ratedProviders.reduce((s, p) => s + p.rating, 0) / ratedProviders.length).toFixed(1)
+      : null
 
   const activeJobsCount = allBreakdowns.filter((b) =>
     ['PENDING', 'SEARCHING', 'PROVIDER_ASSIGNED', 'PROVIDER_EN_ROUTE', 'ARRIVED', 'IN_PROGRESS'].includes(
@@ -50,7 +56,7 @@ export default async function AdminDashboard() {
   const completedJobsCount = allBreakdowns.filter((b) => b.status === 'COMPLETED').length
   const offlineSyncedCount = allBreakdowns.filter((b) => Boolean(b.client_outbox_id)).length
   const disputedCount = allBreakdowns.filter((b) => b.payment_status === 'DISPUTED').length
-  const recentRequests = allBreakdowns.slice(0, 5)
+  const recentRequests = allBreakdowns.slice(0, 6)
 
   return (
     <div className="space-y-8">
@@ -58,7 +64,7 @@ export default async function AdminDashboard() {
         <div>
           <h1 className="text-3xl font-bold tracking-tight">Admin Headquarters</h1>
           <p className="text-muted-foreground mt-2">
-            Platform overview of Customers, Mechanics, Workshops, Live Jobs, and System Health.
+            Signed in as <span className="font-medium text-foreground">{session.user.email}</span> • Manage Users, Mechanics Fleet, Disputes, and System Evaluation.
           </p>
         </div>
 
@@ -72,6 +78,7 @@ export default async function AdminDashboard() {
         </Link>
       </div>
 
+      {/* Primary KPI Grid */}
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
         <Card>
           <CardHeader className="flex flex-row items-center justify-between pb-2">
@@ -111,7 +118,7 @@ export default async function AdminDashboard() {
               </div>
             </div>
             <p className="text-xs text-muted-foreground mt-1.5">
-              Verified role-locked user accounts
+              Permanent role-locked accounts
             </p>
           </CardContent>
         </Card>
@@ -122,7 +129,14 @@ export default async function AdminDashboard() {
             <Wrench className="h-4 w-4 text-emerald-600" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">{providersCount}</div>
+            <div className="text-2xl font-bold">
+              {providersCount}{' '}
+              {avgFleetRating && (
+                <span className="text-sm font-medium text-amber-600 ml-1">
+                  ★ {avgFleetRating}
+                </span>
+              )}
+            </div>
             <p className="text-xs text-muted-foreground mt-1">
               {onlineProvidersCount} online now • {providersCount - onlineProvidersCount} offline
             </p>
@@ -130,62 +144,102 @@ export default async function AdminDashboard() {
               href="/admin/dashboard/mechanics"
               className="text-xs text-primary hover:underline mt-1.5 inline-block"
             >
-              Manage Providers →
+              View Fleet Map &amp; Manage →
             </Link>
           </CardContent>
         </Card>
 
-        <Card>
+        <Card className={disputedCount > 0 ? 'border-red-300 bg-red-50/40 dark:bg-red-950/10' : undefined}>
           <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <CardTitle className="text-sm font-medium">Jobs &amp; Protection</CardTitle>
+            <CardTitle className="text-sm font-medium">Jobs &amp; Escrow</CardTitle>
             <FileText className="h-4 w-4 text-primary" />
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold">
               {completedJobsCount}{' '}
               <span className="text-sm font-normal text-muted-foreground">
-                completed / {activeJobsCount} active
+                done / {activeJobsCount} active
               </span>
             </div>
             <p className="text-xs text-muted-foreground mt-1">
-              {offlineSyncedCount} offline syncs • {disputedCount} disputes
+              {offlineSyncedCount} offline syncs •{' '}
+              <span className={disputedCount > 0 ? 'text-red-600 font-semibold' : undefined}>
+                {disputedCount} disputes
+              </span>
             </p>
             <Link
               href="/admin/dashboard/jobs"
               className="text-xs text-primary hover:underline mt-1.5 inline-block"
             >
-              Inspect All Jobs →
+              {disputedCount > 0 ? 'Resolve Disputes →' : 'Inspect All Jobs →'}
             </Link>
           </CardContent>
         </Card>
       </div>
 
-      <Card className="border-primary/20 bg-primary/5">
-        <CardContent className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 py-4">
-          <div className="flex items-start gap-3">
-            <ShieldCheck className="h-5 w-5 text-primary shrink-0 mt-0.5" />
-            <div>
-              <p className="font-semibold text-sm">
-                System Evaluation, Routing Benchmarks &amp; DPDP Act 2023 Compliance
-              </p>
-              <p className="text-xs text-muted-foreground mt-0.5">
-                Compare Model A/B/C/D ablation metrics, inspect live p95 dispatch speed &amp; A* node reduction, and run 30-day privacy route cleanup.
-              </p>
-            </div>
+      {/* Quick Control Center */}
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <Link
+          href="/admin/dashboard/users"
+          className="group rounded-xl border bg-card p-4 hover:border-primary/40 transition-colors"
+        >
+          <div className="flex items-center justify-between">
+            <Users className="h-5 w-5 text-blue-600" />
+            <ArrowRight className="h-4 w-4 text-muted-foreground group-hover:translate-x-0.5 transition-transform" />
           </div>
-          <Link
-            href="/admin/dashboard/evaluation"
-            className="text-xs font-semibold text-primary hover:underline shrink-0"
-          >
-            Open Evaluation Console →
-          </Link>
-        </CardContent>
-      </Card>
+          <p className="font-semibold text-sm mt-3">Users &amp; Role Controls</p>
+          <p className="text-xs text-muted-foreground mt-1">
+            Inspect Customers vs Mechanics, change roles, or remove inactive accounts.
+          </p>
+        </Link>
+
+        <Link
+          href="/admin/dashboard/mechanics"
+          className="group rounded-xl border bg-card p-4 hover:border-primary/40 transition-colors"
+        >
+          <div className="flex items-center justify-between">
+            <Wrench className="h-5 w-5 text-emerald-600" />
+            <ArrowRight className="h-4 w-4 text-muted-foreground group-hover:translate-x-0.5 transition-transform" />
+          </div>
+          <p className="font-semibold text-sm mt-3">Mechanics &amp; Live Fleet Map</p>
+          <p className="text-xs text-muted-foreground mt-1">
+            View workshop coordinates live on map and toggle availability.
+          </p>
+        </Link>
+
+        <Link
+          href="/admin/dashboard/jobs"
+          className="group rounded-xl border bg-card p-4 hover:border-primary/40 transition-colors"
+        >
+          <div className="flex items-center justify-between">
+            <Activity className="h-5 w-5 text-amber-600" />
+            <ArrowRight className="h-4 w-4 text-muted-foreground group-hover:translate-x-0.5 transition-transform" />
+          </div>
+          <p className="font-semibold text-sm mt-3">Jobs &amp; Dispute Desk</p>
+          <p className="text-xs text-muted-foreground mt-1">
+            Track live breakdowns, verify 50 m arrivals, and resolve payment disputes.
+          </p>
+        </Link>
+
+        <Link
+          href="/admin/dashboard/evaluation"
+          className="group rounded-xl border bg-card p-4 hover:border-primary/40 transition-colors"
+        >
+          <div className="flex items-center justify-between">
+            <ShieldCheck className="h-5 w-5 text-purple-600" />
+            <ArrowRight className="h-4 w-4 text-muted-foreground group-hover:translate-x-0.5 transition-transform" />
+          </div>
+          <p className="font-semibold text-sm mt-3">Evaluation &amp; DPDP Privacy</p>
+          <p className="text-xs text-muted-foreground mt-1">
+            Run Model A/B/C/D ablation benchmarks and 30-day route anonymization.
+          </p>
+        </Link>
+      </div>
 
       <Card className="col-span-4">
         <CardHeader>
           <CardTitle>Recent Platform Activity</CardTitle>
-          <CardDescription>Latest breakdown requests across all users.</CardDescription>
+          <CardDescription>Latest breakdown requests across all users and workshops.</CardDescription>
         </CardHeader>
         <CardContent>
           {recentRequests.length > 0 ? (
@@ -193,19 +247,26 @@ export default async function AdminDashboard() {
               {recentRequests.map((request) => (
                 <div
                   key={request.id}
-                  className="flex items-center justify-between border-b pb-4 last:border-0 last:pb-0"
+                  className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b pb-4 last:border-0 last:pb-0"
                 >
                   <div className="space-y-1">
                     <p className="font-medium capitalize">
-                      {request.problem_type.toLowerCase().replace(/_/g, ' ')}
+                      #{request.id} • {request.problem_type.toLowerCase().replace(/_/g, ' ')}
+                      {request.vehicle_registration ? ` (${request.vehicle_registration})` : ''}
                     </p>
-                    <div className="flex gap-2 text-sm text-muted-foreground">
+                    <div className="flex flex-wrap gap-2 text-xs text-muted-foreground">
                       <span>Customer: {request.customer_name || 'Unknown'}</span>
                       <span>•</span>
                       <span>Provider: {request.provider_name || 'Unassigned'}</span>
+                      {request.quoted_amount != null && (
+                        <>
+                          <span>•</span>
+                          <span>₹{Math.round(request.quoted_amount)} ({request.payment_status})</span>
+                        </>
+                      )}
                     </div>
                   </div>
-                  <div className="flex flex-col items-end gap-1">
+                  <div className="flex sm:flex-col sm:items-end items-center justify-between gap-1">
                     <span
                       className={`text-xs font-medium px-2 py-1 rounded-full ${
                         request.status === 'COMPLETED'
