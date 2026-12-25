@@ -4,8 +4,10 @@ from sqlalchemy.orm import Session, joinedload
 from app.models.breakdown import BreakdownRequest
 from app.models.provider import Provider
 from app.schemas.breakdown import BreakdownDetailResponse, BreakdownStatus
+from app.services.environment_detector import detect_environment
+from app.services.gistall_engine import haversine_meters
 from app.services.location_service import (
-    find_nearby_providers,
+    dispatch_and_rank_providers,
     rank_providers,
 )
 from app.services.problem_mapping import get_required_service
@@ -204,6 +206,13 @@ def to_breakdown_detail(breakdown: BreakdownRequest) -> BreakdownDetailResponse:
         latitude=breakdown.latitude,
         longitude=breakdown.longitude,
         status=BreakdownStatus(breakdown.status.upper()),
+        dispatch_score=breakdown.dispatch_score,
+        dispatch_eta_minutes=breakdown.dispatch_eta_minutes,
+        dispatch_trust_score=breakdown.dispatch_trust_score,
+        dispatch_distance_km=breakdown.dispatch_distance_km,
+        dispatch_latency_ms=breakdown.dispatch_latency_ms,
+        dispatch_road_env=breakdown.dispatch_road_env,
+        dispatch_weather=breakdown.dispatch_weather,
         created_at=breakdown.created_at,
         customer_name=breakdown.user.full_name if breakdown.user else None,
         customer_phone=breakdown.user.phone if breakdown.user else None,
@@ -249,29 +258,33 @@ def delete_breakdown(
 def find_nearby_providers_for_breakdown(
     db: Session,
     breakdown: BreakdownRequest,
-    radius_km: float = 10.0,
+    radius_km: float = 20.0,
+    road_env: str = "auto",
+    weather: str = "auto",
 ):
     service_type = get_required_service(breakdown.problem_type)
 
     if service_type is None:
-        return []
+        return [], 0.0, None
 
-    providers = find_nearby_providers(
+    return dispatch_and_rank_providers(
         db=db,
         latitude=breakdown.latitude,
         longitude=breakdown.longitude,
         radius_km=radius_km,
         service_type=service_type,
+        road_env=road_env,
+        weather=weather,
     )
-
-    return rank_providers(providers)
 
 
 def assign_best_provider(
     db: Session,
     breakdown: BreakdownRequest,
-    radius_km: float = 10.0,
+    radius_km: float = 20.0,
     provider_id: int | None = None,
+    road_env: str = "auto",
+    weather: str = "auto",
 ):
     if breakdown.status not in {"PENDING", "SEARCHING"}:
         raise HTTPException(
@@ -283,6 +296,15 @@ def assign_best_provider(
         )
 
     if provider_id is not None:
+        import time
+
+        env_ctx = detect_environment(
+            latitude=breakdown.latitude,
+            longitude=breakdown.longitude,
+            road_env_override=road_env,
+            weather_override=weather,
+        )
+        t0 = time.perf_counter()
         provider = (
             db.query(Provider)
             .filter(Provider.id == provider_id)
@@ -293,15 +315,37 @@ def assign_best_provider(
                 status_code=status.HTTP_404_NOT_FOUND,
                 detail="Selected provider not found",
             )
+        dist_m = haversine_meters(
+            breakdown.latitude,
+            breakdown.longitude,
+            provider.latitude,
+            provider.longitude,
+        )
+        evaluated = rank_providers(
+            [(provider, dist_m)],
+            target_latitude=breakdown.latitude,
+            target_longitude=breakdown.longitude,
+            radius_km=radius_km,
+            road_env=env_ctx.road_env,
+            weather=env_ctx.weather,
+        )
+        latency_ms = round((time.perf_counter() - t0) * 1000.0, 2)
+        winner = evaluated[0]
+
         breakdown.provider_id = provider.id
         breakdown.status = "PROVIDER_ASSIGNED"
+        breakdown.dispatch_score = winner.utility_score
+        breakdown.dispatch_eta_minutes = winner.eta_minutes
+        breakdown.dispatch_trust_score = winner.bayesian_trust
+        breakdown.dispatch_distance_km = round(winner.distance_meters / 1000.0, 3)
+        breakdown.dispatch_latency_ms = latency_ms
+        breakdown.dispatch_road_env = env_ctx.road_env
+        breakdown.dispatch_weather = env_ctx.weather
         db.commit()
         db.refresh(breakdown)
-        return breakdown, provider, 0.0, 1.0
+        return breakdown, provider, winner.distance_meters, winner.utility_score
 
-    service_type = get_required_service(
-        breakdown.problem_type
-    )
+    service_type = get_required_service(breakdown.problem_type)
 
     if service_type is None:
         raise HTTPException(
@@ -312,15 +356,15 @@ def assign_best_provider(
             ),
         )
 
-    providers = find_nearby_providers(
+    ranked_providers, latency_ms, env_ctx = dispatch_and_rank_providers(
         db=db,
         latitude=breakdown.latitude,
         longitude=breakdown.longitude,
         radius_km=radius_km,
         service_type=service_type,
+        road_env=road_env,
+        weather=weather,
     )
-
-    ranked_providers = rank_providers(providers)
 
     if not ranked_providers:
         raise HTTPException(
@@ -331,12 +375,20 @@ def assign_best_provider(
             ),
         )
 
-    provider, distance, score = ranked_providers[0]
+    winner = ranked_providers[0]
+    provider = winner.provider
 
     breakdown.provider_id = provider.id
     breakdown.status = "PROVIDER_ASSIGNED"
+    breakdown.dispatch_score = winner.utility_score
+    breakdown.dispatch_eta_minutes = winner.eta_minutes
+    breakdown.dispatch_trust_score = winner.bayesian_trust
+    breakdown.dispatch_distance_km = round(winner.distance_meters / 1000.0, 3)
+    breakdown.dispatch_latency_ms = latency_ms
+    breakdown.dispatch_road_env = env_ctx.road_env
+    breakdown.dispatch_weather = env_ctx.weather
 
     db.commit()
     db.refresh(breakdown)
 
-    return breakdown, provider, distance, score
+    return breakdown, provider, winner.distance_meters, winner.utility_score

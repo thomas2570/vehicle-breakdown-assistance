@@ -47,6 +47,8 @@ from app.services.breakdown_service import (
     to_breakdown_detail,
     update_breakdown_status,
 )
+from app.services.gistall_engine import apply_verified_job_rating
+from app.services.location_service import to_nearby_provider_responses
 from app.services.provider_service import get_provider, get_provider_for_user
 from app.services.vehicle_service import get_user_vehicle
 
@@ -427,9 +429,17 @@ def cancel_breakdown(
 def nearby_providers_for_breakdown(
     breakdown_id: int,
     radius_km: float = Query(
-        default=10.0,
+        default=20.0,
         gt=0,
         le=100,
+    ),
+    road_env: str = Query(
+        default="auto",
+        pattern="^(auto|urban|motorway|remote)$",
+    ),
+    weather: str = Query(
+        default="auto",
+        pattern="^(auto|clear|rain|fog)$",
     ),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
@@ -440,31 +450,19 @@ def nearby_providers_for_breakdown(
         current_user=current_user,
     )
 
-    results = find_nearby_providers_for_breakdown(
+    ranked, latency_ms, env_ctx = find_nearby_providers_for_breakdown(
         db=db,
         breakdown=breakdown,
         radius_km=radius_km,
+        road_env=road_env,
+        weather=weather,
     )
 
-    return [
-        NearbyProviderResponse(
-            id=provider.id,
-            business_name=provider.business_name,
-            contact_name=provider.contact_name,
-            phone=provider.phone,
-            service_type=provider.service_type,
-            latitude=provider.latitude,
-            longitude=provider.longitude,
-            rating=provider.rating,
-            is_available=provider.is_available,
-            distance=(
-                f"{round(distance / 1000, 2)} km"
-                if distance >= 1000
-                else f"{round(distance)} m"
-            ),
-        )
-        for provider, distance, score in results
-    ]
+    return to_nearby_provider_responses(
+        ranked,
+        latency_ms=latency_ms,
+        env_ctx=env_ctx,
+    )
 
 
 @router.post(
@@ -474,11 +472,19 @@ def nearby_providers_for_breakdown(
 def assign_provider(
     breakdown_id: int,
     radius_km: float = Query(
-        default=10.0,
+        default=20.0,
         gt=0,
         le=100,
     ),
     provider_id: int | None = Query(default=None),
+    road_env: str = Query(
+        default="auto",
+        pattern="^(auto|urban|motorway|remote)$",
+    ),
+    weather: str = Query(
+        default="auto",
+        pattern="^(auto|clear|rain|fog)$",
+    ),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
@@ -493,6 +499,8 @@ def assign_provider(
         breakdown=breakdown,
         radius_km=radius_km,
         provider_id=provider_id,
+        road_env=road_env,
+        weather=weather,
     )
 
     return breakdown
@@ -638,8 +646,14 @@ def update_provider_breakdown_status(
             },
         )
 
-    return update_breakdown_status(
+    updated = update_breakdown_status(
         db=db,
         breakdown=breakdown,
         new_status=new_status.value,
     )
+    if new_status == BreakdownStatus.COMPLETED:
+        apply_verified_job_rating(assigned_provider, normalized_rating=1.0)
+        db.commit()
+        db.refresh(assigned_provider)
+
+    return updated
