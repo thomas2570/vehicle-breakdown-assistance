@@ -5,59 +5,59 @@ import { Button } from '@/components/ui/button'
 import {
   Compass,
   ShieldCheck,
-  Cpu,
   Users,
   ArrowRight,
-  MapPin,
   Route,
   Sliders,
   Car,
   Wrench,
   Building2,
   CheckCircle2,
+  WifiOff,
+  Lock,
 } from 'lucide-react'
 
 const pillars = [
   {
-    icon: MapPin,
-    step: '01',
-    title: 'Instant Proximity Matching',
-    desc: 'Traditional roadside assistance relies on static phone directories and guesswork. RescueRoad converts every breakdown pin and partner garage into live coordinates and finds available specialists within a 50 km radius in seconds.',
-  },
-  {
     icon: Sliders,
-    step: '02',
-    title: 'Smart Specialty & Reliability Ranking',
-    desc: 'Every candidate mechanic is matched by required specialty (engine, tyre, battery, fuel delivery, towing, EV charging) and prioritized by live ETA, road & weather conditions, and verified customer reliability.',
+    step: '01',
+    title: 'Condition-Aware Proximity Dispatch',
+    desc: 'A mechanic 2 km across a divided expressway barrier can take 25 minutes to turn around, while one 5 km behind arrives in 6. RescueRoad automatically reads local road environments (city, motorway, remote) and weather (clear, rain, fog) within a 50 km radius to pick the fastest verified partner.',
   },
   {
-    icon: Route,
+    icon: WifiOff,
+    step: '02',
+    title: 'Offline Highway Continuity & SMS Fallback',
+    desc: 'Breakdowns often happen in weak 4G/5G pockets. RescueRoad saves verified nearby mechanics up to 100 km on your device while online, flags caches older than 24 hours, saves emergency submissions locally for automatic dispatch upon signal recovery, and generates a 1-tap offline SMS command.',
+  },
+  {
+    icon: ShieldCheck,
     step: '03',
-    title: 'Real-Time Telemetry & Milestone Accountability',
-    desc: 'From the moment a ticket moves from Searching to Assigned, En Route, Arrived, In Progress, and Completed, both driver and mechanic share live GPS telemetry, road route ETA, and direct phone access.',
+    title: '50 m Arrival Verification & Escrow Protection',
+    desc: 'Before repairs begin, mechanic quotes are checked against fair regional rates for your approval. Once onsite proximity within 50 meters is verified, protected payment progresses smoothly from authorization through completion—backed by verified star ratings and dispute review.',
   },
 ]
 
 const values = [
   {
     icon: ShieldCheck,
-    title: 'Safety & Accountability First',
-    desc: 'Breakdowns happen late at night, in harsh weather, and on unfamiliar highways. Verified provider details, live map tracking, and transparent communication protect every driver.',
+    title: 'Driver Safety & Fair Pricing First',
+    desc: 'Breakdowns happen late at night, in heavy rain, and far from home. Transparent quotes, fair-price guardrails, 50 m arrival verification, and verified shop details protect every driver from surprise charges.',
   },
   {
     icon: Compass,
-    title: 'Sub-15-Minute Dispatch Urgency',
-    desc: 'Every unnecessary step costs stranded motorists valuable time. Our one-tap vehicle selection and auto-GPS matching minimize friction when every minute matters.',
+    title: 'Reliable Online or Off-Grid',
+    desc: 'Most roadside apps turn blank the moment mobile internet drops. Our local cache and background sync guarantee your emergency help request is never lost in a highway dead zone.',
   },
   {
     icon: Users,
-    title: 'Empowering Local Mechanics',
-    desc: 'Independent garages and mobile technicians are the backbone of roadside recovery. We give local experts modern dispatch tooling without heavy marketing overhead.',
+    title: 'Empowering Independent Local Mechanics',
+    desc: 'Skilled independent workshops and recovery vans deserve fair visibility. Our balanced reliability ranking prevents new verified garages from being hidden while rewarding consistent service quality.',
   },
   {
-    icon: Cpu,
-    title: 'Engineering Built for Reliability',
-    desc: 'Powered by a modern high-availability cloud architecture designed for resilience, speed, and road-intelligence scaling.',
+    icon: Lock,
+    title: 'Privacy by Design (DPDP Act 2023)',
+    desc: 'GPS coordinates are tracked only during active emergencies or online availability, roles remain strictly separated, and closed breakdown routes are scheduled for 30-day anonymization.',
   },
 ]
 
@@ -66,27 +66,27 @@ const audiences = [
     icon: Car,
     title: 'Everyday Drivers & Families',
     points: [
-      'Register multiple family cars or two-wheelers once',
-      'Instant emergency dispatch with zero forced monthly fees',
-      'Live mechanic tracking, ETA, and direct call support',
+      'Guided Make & Model garage across cars, bikes, trucks, and EVs',
+      'Weather-aware matching and 100 km offline cache safety net',
+      'Upfront approved quotes with 50 m arrival & escrow protection',
     ],
   },
   {
     icon: Wrench,
-    title: 'Independent Mechanics & Garages',
+    title: 'Verified Mechanics & Workshops',
     points: [
-      'Go Online/Offline anytime with one availability toggle',
-      'Receive nearby breakdown jobs matched to your specialty',
-      'Broadcast live GPS and manage every job stage cleanly',
+      'Permanent mechanic workspace with 1-tap Online/Offline control',
+      'Automatic live GPS sharing while active or en route to a breakdown',
+      'Clear job milestones, fair quotes, and earned verified star ratings',
     ],
   },
   {
     icon: Building2,
-    title: 'Commercial & Fleet Operators',
+    title: 'Operations & Quality Oversight',
     points: [
-      'Centralized platform visibility across active breakdowns',
-      'Consistent SLA monitoring and global job tracking',
-      'Scalable partner network across urban & highway corridors',
+      'Restricted administration hub tracking customers, mechanics, and live fleet maps',
+      'Dedicated escrow dispute review (Release Payment or Refund)',
+      'Automated 30-day route privacy cleanup & dispatch performance monitoring',
     ],
   },
 ]
@@ -101,10 +101,10 @@ export default function AboutPage() {
             About RescueRoad
           </span>
           <h1 className="text-4xl md:text-5xl font-extrabold tracking-tight leading-tight">
-            Turning Roadside Emergencies Into Predictable, Fast Rescues
+            Turning Roadside Emergencies Into Predictable, Protected Rescues
           </h1>
           <p className="text-lg text-muted-foreground leading-relaxed">
-            RescueRoad is a geo-intelligent roadside assistance platform built to make getting help on the road as clear and dependable as ordering a cab—connecting stranded motorists with verified local mechanics in real time.
+            RescueRoad is a geo-intelligent roadside assistance platform built to make highway and city breakdowns calm, transparent, and resilient—even when mobile signal disappears.
           </p>
         </section>
 
@@ -115,18 +115,18 @@ export default function AboutPage() {
               Why We Built RescueRoad
             </h2>
             <p className="text-sm sm:text-base text-muted-foreground leading-relaxed">
-              Every day, thousands of drivers experience flat tyres, dead batteries, empty fuel tanks, or sudden engine faults far from familiar neighborhoods. Most are forced to search random phone numbers, explain landmarks over poor calls, and wait hours without knowing if help is actually on the way.
+              Every day, drivers face sudden punctures, dead batteries, fuel exhaustion, or mechanical failures on busy flyovers, divided expressways, and remote roads. Traditional help relies on frantic phone calls, landmark guesswork, blind ETAs, and unverified roadside fees.
             </p>
             <p className="text-sm sm:text-base text-muted-foreground leading-relaxed">
-              Meanwhile, skilled local mechanics and towing operators only a few kilometers away have no real-time visibility into nearby breakdowns. RescueRoad solves both sides of that gap with precision spatial matching, live GPS tracking, and clear milestone workflows.
+              Meanwhile, qualified local workshops just kilometers away never see nearby emergencies in time. RescueRoad closes this gap end to end—combining live road-and-weather-smart dispatch, 100 km offline dead-zone caching, SMS emergency fallback, and escrow-protected quotes under one roof.
             </p>
           </div>
           <div className="lg:col-span-5 grid grid-cols-2 gap-4">
             {[
-              { value: '15 min', label: 'Target Dispatch ETA' },
-              { value: '50 km', label: 'Coverage Radius' },
-              { value: '7+', label: 'Specialist Categories' },
-              { value: '24/7', label: 'Live Telemetry Ready' },
+              { value: '50 km', label: 'Live Smart Radius' },
+              { value: '100 km', label: 'Offline Cache Coverage' },
+              { value: '50 m', label: 'Verified Arrival Radius' },
+              { value: '30 Days', label: 'Privacy Route Retention' },
             ].map((stat) => (
               <div
                 key={stat.label}
@@ -143,17 +143,17 @@ export default function AboutPage() {
           </div>
         </section>
 
-        {/* Geo-Intelligent Architecture */}
+        {/* Three Pillars */}
         <section className="space-y-8">
           <div className="text-center max-w-2xl mx-auto">
             <span className="text-xs font-semibold uppercase tracking-wider text-primary">
-              How Our Technology Works
+              Built End to End
             </span>
             <h2 className="text-3xl font-bold tracking-tight mt-2">
-              Precision Dispatch Under the Hood
+              Three Pillars Behind Every Rescue
             </h2>
             <p className="text-muted-foreground mt-2 text-sm sm:text-base">
-              Built on spatial databases, transparent scoring, and live route tracking.
+              Designed for Indian urban bottlenecks, expressways, and low-connectivity stretches alike.
             </p>
           </div>
 
@@ -169,7 +169,7 @@ export default function AboutPage() {
                       <pillar.icon className="w-5 h-5" />
                     </div>
                     <span className="text-xs font-mono font-bold text-muted-foreground">
-                      STEP {pillar.step}
+                      PILLAR {pillar.step}
                     </span>
                   </div>
                   <CardTitle className="text-xl">{pillar.title}</CardTitle>
@@ -189,7 +189,7 @@ export default function AboutPage() {
           <div className="text-center max-w-2xl mx-auto">
             <h2 className="text-3xl font-bold tracking-tight">Our Core Principles</h2>
             <p className="text-muted-foreground mt-2">
-              The standards that guide our product, engineering, and partner ecosystem.
+              The standards shaping our platform, privacy controls, and workshop ecosystem.
             </p>
           </div>
 
@@ -216,9 +216,9 @@ export default function AboutPage() {
         {/* Who We Serve */}
         <section className="space-y-8">
           <div className="text-center max-w-2xl mx-auto">
-            <h2 className="text-3xl font-bold tracking-tight">Built for Every Side of the Road</h2>
+            <h2 className="text-3xl font-bold tracking-tight">Role-Isolated Portals for Everyone</h2>
             <p className="text-muted-foreground mt-2">
-              Dedicated portals for drivers, mechanics, and fleet operations.
+              Strict, dedicated experiences for motorists, workshops, and platform administration.
             </p>
           </div>
 
@@ -252,11 +252,12 @@ export default function AboutPage() {
         {/* Dual CTA */}
         <section className="rounded-3xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-8 md:p-12 flex flex-col md:flex-row items-center justify-between gap-6">
           <div className="space-y-2 max-w-xl">
-            <h2 className="text-2xl md:text-3xl font-bold">
-              Drive with confidence or grow your garage with RescueRoad
+            <h2 className="text-2xl md:text-3xl font-bold flex items-center gap-2">
+              <Route className="w-6 h-6 text-primary shrink-0" />
+              Drive with confidence or grow your garage
             </h2>
             <p className="text-muted-foreground text-sm leading-relaxed">
-              Create an account in under a minute as a vehicle owner or join our verified roadside partner network.
+              Create your account in under a minute as a driver or verified mechanic partner, or explore platform policies anytime.
             </p>
           </div>
           <div className="flex flex-wrap gap-3 shrink-0">

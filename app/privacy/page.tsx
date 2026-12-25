@@ -4,39 +4,48 @@ const sections = [
   {
     title: '1. Information We Collect',
     body: [
-      'Account Information: When you register on RescueRoad, we collect your full name, email address, phone number, and an encrypted password hash.',
-      'Vehicle Information: Details you add to your garage such as vehicle make, model, vehicle type, and registration number to help mechanics diagnose and prepare for your breakdown.',
-      'Location Data: When you request roadside assistance or toggle availability as a service provider, we collect real-time GPS latitude and longitude coordinates solely to match nearby mechanics and display live arrival tracking.',
+      'Account & Identity Data: When you create a Driver (Customer) or Workshop Partner (Mechanic) account, we collect your full name, email address, phone number, assigned permanent account role, and a securely salted password hash.',
+      'Vehicle Garage Data: Vehicle category, manufacturer (make), model, and registration number you register in My Vehicles so dispatched technicians carry compatible tools and spare components.',
+      'Location & Environmental Context: We collect GPS coordinates only when you request emergency roadside assistance, place a pin on the dispatch map, or actively toggle a workshop Online. When online, coarse coordinates are also used to determine live local weather (clear, rain, fog) and road category for accurate arrival times.',
+      'Quote, Escrow & Feedback Records: Submitted service quotes, authorization/escrow status transitions, 50-meter arrival verification measurements, dispute reasons, and verified post-service star ratings and reviews.',
     ],
   },
   {
-    title: '2. How We Use Your Data',
+    title: '2. Local Offline Caching & Dead-Zone Storage',
     body: [
-      'To dispatch the nearest qualified mechanic using geospatial distance and service-type matching.',
-      'To provide real-time status updates, route visualization, and estimated time of arrival (ETA) between the customer and assigned service provider.',
-      'To verify service provider identities, prevent fraud, maintain service history, and improve platform reliability.',
+      'To preserve emergency continuity when mobile signal drops, your browser securely stores a temporary snapshot of your saved vehicles and nearby online service providers within a 100 km radius.',
+      'If cached workshop listings exceed 24 hours without an internet refresh, the interface warns you that live workshop availability is unconfirmed.',
+      'When you submit a breakdown request offline, your request payload and tamper-verification checksum stay stored locally on your device until connectivity resumes, are transmitted in chronological order, and are automatically cleared from local device storage once confirmed by the server.',
     ],
   },
   {
-    title: '3. Data Sharing & Disclosure',
+    title: '3. How We Use Your Data',
     body: [
-      'During an active breakdown request, your name, phone number, vehicle details, and breakdown GPS coordinates are shared strictly with the assigned mechanic/provider so they can reach and assist you.',
-      'We do not sell, rent, or trade your personal information or location history to third-party advertisers.',
-      'We may disclose information when required by applicable law, court order, or emergency safety authorities.',
+      'Smart Proximity Matching: Identifying qualified mechanics within 50 km online (or 100 km offline cache) using corridor distance, traffic, weather conditions, and verified partner reliability.',
+      'Arrival Verification & Fair Pricing: Confirming mechanic physical presence within 50 meters of the breakdown pin and checking repair quotes against regional norms to prevent overcharging.',
+      'Account Isolation & Safety: Enforcing strict portal boundaries separating Customers, Mechanics, and authorized Platform Administration.',
     ],
   },
   {
-    title: '4. Data Security & Retention',
+    title: '4. Data Sharing & Strict Role Confidentiality',
     body: [
-      'Passwords are stored using strong industry-standard bcrypt hashing, and authenticated sessions are protected with signed JWT tokens transmitted over secure HTTP-only cookies.',
-      'We retain account and service records only as long as your account remains active or as required for legal, tax, and dispute-resolution purposes.',
+      'During an active breakdown request, your name, phone number, vehicle information, and breakdown GPS coordinates are shared strictly with the assigned mechanic or recovery workshop so they can locate and assist you.',
+      'When you copy and transmit an Offline SMS Command over your mobile carrier network during a data blackout, standard telecom carrier messaging logs apply.',
+      'We never sell, rent, or monetize personal contact details, vehicle records, or GPS locations to third-party data brokers or advertisers.',
     ],
   },
   {
-    title: '5. Your Rights & Contact',
+    title: '5. Security, DPDP Act 2023 Retention & 30-Day Anonymization',
     body: [
-      'You may update your vehicle and shop details, revoke browser GPS permissions at any time, or request deletion of your account data.',
-      'For privacy inquiries or data deletion requests, contact our Data Protection Officer at privacy@rescueroad.in.',
+      'All passwords are encrypted using strong bcrypt hashing, and web sessions rely on signed HTTP-only cookies. Live tracking operates solely while a service ticket is active or a mechanic chooses Online status.',
+      'In alignment with India’s Digital Personal Data Protection Act, 2023 (DPDP Act 2023), closed (Completed or Cancelled) breakdown records older than 30 days are eligible for privacy anonymization: incident notes are cleared and precise pickup coordinates are coarsened to city-region precision while keeping aggregate platform statistics intact.',
+    ],
+  },
+  {
+    title: '6. Your Rights & Contact',
+    body: [
+      'You may add, manage, or delete your saved vehicles, cancel pending requests, revoke browser GPS permissions at any time, or contact platform support for account closure or data erasure.',
+      'For privacy inquiries, grievance redressal, or DPDP data requests, contact our Data Protection Desk at privacy@rescueroad.in.',
     ],
   },
 ]
@@ -47,16 +56,16 @@ export default function PrivacyPolicyPage() {
       <article className="max-w-3xl mx-auto px-6 sm:px-8 space-y-8 pt-6">
         <header className="space-y-3 border-b border-zinc-200 dark:border-zinc-800 pb-6">
           <span className="text-xs font-semibold uppercase tracking-wider text-primary">
-            Legal Documentation
+            DPDP Act 2023 Compliant • Legal Documentation
           </span>
           <h1 className="text-4xl font-extrabold tracking-tight">Privacy Policy</h1>
           <p className="text-sm text-muted-foreground">
-            Effective Date: January 1, 2026 • RescueRoad Technologies
+            Effective Date: December 26, 2026 • RescueRoad Technologies
           </p>
         </header>
 
         <p className="text-sm text-muted-foreground leading-relaxed">
-          RescueRoad (&quot;we&quot;, &quot;our&quot;, or &quot;us&quot;) is committed to safeguarding your privacy. This Privacy Policy explains how we collect, use, disclose, and protect personal and location data across our web application and APIs.
+          RescueRoad Technologies (&quot;RescueRoad&quot;, &quot;we&quot;, &quot;our&quot;, or &quot;us&quot;) is committed to transparent, minimal data collection and strict location privacy under India&apos;s Digital Personal Data Protection Act, 2023 (DPDP Act 2023). This Privacy Policy explains how personal, vehicle, offline-cached, payment escrow, and GPS data are handled across our web platform and APIs.
         </p>
 
         <div className="space-y-8">

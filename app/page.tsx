@@ -23,6 +23,8 @@ import {
   Compass,
   Route,
   Sliders,
+  WifiOff,
+  ShieldCheck,
 } from 'lucide-react'
 import Link from 'next/link'
 
@@ -41,11 +43,11 @@ const staggerContainer = {
 }
 
 const services = [
-  { icon: Wrench, title: 'Engine & Mechanical', desc: 'On-spot breakdown diagnostics & quick fixes' },
+  { icon: Wrench, title: 'Engine & Mechanical', desc: 'On-spot breakdown diagnostics & quick repairs' },
   { icon: Car, title: 'Flat Tyre & Puncture', desc: 'Tube/tubeless repair or spare wheel swap' },
   { icon: BatteryCharging, title: 'Dead Battery', desc: '12V/24V jumpstarts & alternator check' },
   { icon: Fuel, title: 'Fuel Delivery', desc: 'Emergency petrol or diesel at your GPS pin' },
-  { icon: Truck, title: 'Flatbed Towing', desc: 'Safe recovery towing up to 100 km' },
+  { icon: Truck, title: 'Flatbed Towing', desc: 'Safe vehicle recovery to the nearest service bay' },
   { icon: Zap, title: 'EV Emergency Boost', desc: 'Portable charging to reach the nearest station' },
 ]
 
@@ -70,7 +72,7 @@ export default function LandingPage() {
                 className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-xs sm:text-sm font-medium shadow-xs"
               >
                 <span className="flex h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
-                24/7 Geo-Intelligent Dispatch • Mechanics Active Nearby
+                24/7 Smart Roadside Dispatch • Works Even in Low-Signal Zones
               </motion.div>
 
               <motion.h1
@@ -87,7 +89,7 @@ export default function LandingPage() {
                 variants={fadeIn}
                 className="text-base sm:text-lg text-zinc-600 dark:text-zinc-400 max-w-2xl mx-auto leading-relaxed"
               >
-                On-demand vehicle breakdown assistance powered by smart proximity matching and live GPS tracking. Connect with verified local mechanics in minutes—with zero mandatory subscriptions.
+                On-demand breakdown assistance with weather- and traffic-aware dispatch, live street-map tracking, fair upfront quotes, and protected payment release—with zero mandatory subscriptions.
               </motion.p>
 
               <motion.div
@@ -121,25 +123,25 @@ export default function LandingPage() {
                   <CheckCircle2 className="w-4 h-4 text-emerald-600" /> ₹0 Platform Fee on 1st Rescue
                 </span>
                 <span className="inline-flex items-center gap-1.5">
-                  <CheckCircle2 className="w-4 h-4 text-emerald-600" /> Live Road Route &amp; ETA
+                  <CheckCircle2 className="w-4 h-4 text-emerald-600" /> 100 km Offline Highway Cache
                 </span>
                 <span className="inline-flex items-center gap-1.5">
-                  <CheckCircle2 className="w-4 h-4 text-emerald-600" /> Verified Local Workshops
+                  <CheckCircle2 className="w-4 h-4 text-emerald-600" /> 50 m Arrival &amp; Escrow Shield
                 </span>
               </motion.div>
             </motion.div>
           </div>
         </section>
 
-        {/* STATISTICS SECTION */}
+        {/* PLATFORM METRICS STRIP */}
         <section className="py-10 border-y border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950">
           <div className="max-w-6xl mx-auto px-6 sm:px-8">
             <div className="grid grid-cols-2 md:grid-cols-4 gap-8 md:divide-x md:divide-zinc-200 dark:md:divide-zinc-800">
               {[
-                { label: 'Average ETA', value: '15 min' },
-                { label: 'Verified Mechanics', value: '5,000+' },
-                { label: 'Successful Rescues', value: '120k+' },
-                { label: 'Customer Rating', value: '4.9/5' },
+                { label: 'Live Dispatch Radius', value: '50 km' },
+                { label: 'Offline Dead-Zone Cache', value: '100 km' },
+                { label: 'On-Site Arrival Check', value: 'Within 50 m' },
+                { label: 'Mandatory Subscription', value: '₹0' },
               ].map((stat, i) => (
                 <div key={i} className="text-center px-2">
                   <h4 className="text-2xl sm:text-3xl font-extrabold text-zinc-900 dark:text-white mb-1">
@@ -206,7 +208,7 @@ export default function LandingPage() {
                 Get back on the road in 3 simple steps
               </h2>
               <p className="text-zinc-600 dark:text-zinc-400 text-base">
-                Designed to feel as effortless and transparent as ordering a ride.
+                Engineered for real highways—whether you have 5G signal or lose connectivity in a remote dead zone.
               </p>
             </div>
 
@@ -214,18 +216,18 @@ export default function LandingPage() {
               {[
                 {
                   icon: MapPin,
-                  title: '1. Pin Location & Issue',
-                  desc: 'Select your registered vehicle, breakdown type, and live GPS location on the interactive map.',
+                  title: '1. Pin Location & Vehicle',
+                  desc: 'Select your vehicle from your guided Make & Model garage, choose the issue, and confirm your live GPS or interactive map pin.',
                 },
                 {
                   icon: Clock,
-                  title: '2. Smart Proximity Match',
-                  desc: 'Our dispatch engine evaluates distance, road conditions, and reliability to assign the best specialist within 50 km.',
+                  title: '2. Smart Road & Weather Match',
+                  desc: 'RescueRoad automatically detects city congestion, highway speed, and rain or fog delays to rank verified mechanics nearby—and keeps an offline 100 km backup ready.',
                 },
                 {
-                  icon: Wrench,
-                  title: '3. Track Live Until Fixed',
-                  desc: 'Follow your mechanic’s live GPS movement, road route, and real-time milestone updates until completion.',
+                  icon: ShieldCheck,
+                  title: '3. Track, Verify & Pay Safely',
+                  desc: 'Track your mechanic’s live approach, review a fair-price quote before work starts, verify arrival within 50 m, and release payment only after repair.',
                 },
               ].map((step, i) => (
                 <motion.div
@@ -252,44 +254,44 @@ export default function LandingPage() {
           </div>
         </section>
 
-        {/* FEATURES SECTION WITH REAL INTERACTIVE DISPATCH SHOWCASE */}
+        {/* FEATURES SECTION WITH LIVE DISPATCH SHOWCASE */}
         <section id="features" className="py-20 bg-white dark:bg-zinc-950">
           <div className="max-w-6xl mx-auto px-6 sm:px-8">
             <div className="grid lg:grid-cols-12 gap-10 lg:gap-12 items-center">
               <div className="lg:col-span-6 space-y-7">
                 <div className="space-y-3">
                   <span className="text-xs font-semibold uppercase tracking-wider text-blue-600 dark:text-blue-400">
-                    Built for Emergencies
+                    Built for Real Emergencies
                   </span>
                   <h2 className="text-3xl font-bold leading-tight">
                     Everything you need when stranded on the road
                   </h2>
                   <p className="text-muted-foreground text-sm sm:text-base leading-relaxed">
-                    From automatic specialist matching to live route telemetry, RescueRoad replaces anxious waiting with complete visibility.
+                    From automatic road and weather sensing to offline queuing and escrow-protected quotes, RescueRoad replaces anxious waiting with total clarity.
                   </p>
                 </div>
 
                 <div className="space-y-5">
                   {[
                     {
-                      icon: Shield,
-                      title: 'Verified Professionals',
-                      desc: 'Every mechanic and towing operator provides verified business credentials and service specialties.',
+                      icon: MapPin,
+                      title: 'Weather & Traffic-Aware ETA',
+                      desc: 'Matches you based on actual driving corridor times across city streets, expressways, and remote roads—not just straight-line distance.',
                     },
                     {
-                      icon: MapPin,
-                      title: 'Live GPS Tracking & Route ETA',
-                      desc: 'Watch your mechanic approach on a live street map with real-time road distance and arrival minutes.',
+                      icon: WifiOff,
+                      title: 'Offline Dead-Zone Queue & SMS Backup',
+                      desc: 'View previously saved workshops up to 100 km offline, queue requests to auto-dispatch on reconnection, or copy a 1-tap emergency SMS.',
+                    },
+                    {
+                      icon: Shield,
+                      title: 'Fair-Price Guard & Protected Escrow',
+                      desc: 'Quotes are checked against regional repair rates before work begins, confirmed by 50 m arrival verification and dispute protection.',
                     },
                     {
                       icon: PhoneCall,
-                      title: 'Direct Call & Status Alerts',
-                      desc: 'Instant notifications at every stage plus one-tap direct calling with your assigned mechanic.',
-                    },
-                    {
-                      icon: Car,
-                      title: 'All Vehicle Types Supported',
-                      desc: 'Hatchbacks, sedans, SUVs, motorcycles, EVs, and commercial vehicles in one garage profile.',
+                      title: 'Live Map Tracking, Call & Garage Profiles',
+                      desc: 'Store all your cars, bikes, and trucks in one garage, watch live mechanic movement, and call directly in one tap.',
                     },
                   ].map((feature, i) => (
                     <div key={i} className="flex gap-3.5">
@@ -325,10 +327,10 @@ export default function LandingPage() {
                   <Compass className="w-4 h-4" /> About RescueRoad
                 </div>
                 <h2 className="text-3xl font-bold tracking-tight leading-snug">
-                  Engineered to eliminate roadside helplessness
+                  Engineered to eliminate roadside helplessness and billing guesswork
                 </h2>
                 <p className="text-muted-foreground text-sm sm:text-base leading-relaxed">
-                  RescueRoad was created so no driver has to rely on blind phone calls or unverified towing rates when their vehicle stops unexpectedly. We pair geospatial matching with real-time telemetry to connect motorists and local garages transparently.
+                  RescueRoad was created so no driver has to rely on blind directory calls, inflated highway towing charges, or dead mobile apps when a vehicle breaks down away from home. We unite smart dispatch, offline resilience, transparent escrow, and verified local workshops in one trustworthy platform.
                 </p>
                 <div className="flex flex-wrap gap-3 pt-1">
                   <Link href="/about">
@@ -347,24 +349,24 @@ export default function LandingPage() {
               <div className="lg:col-span-6 grid sm:grid-cols-2 gap-4">
                 {[
                   {
-                    icon: MapPin,
-                    title: '50 km Smart Coverage',
-                    desc: 'Instant discovery across verified mechanics within 50 km.',
+                    icon: WifiOff,
+                    title: '50 km Live & 100 km Offline',
+                    desc: 'Live radar nearby plus regional offline caching for highway dead zones.',
                   },
                   {
                     icon: Sliders,
-                    title: 'Reliability-First Matching',
-                    desc: 'Balances travel ETA, road conditions, and verified partner ratings.',
+                    title: 'Reliability-Weighted Dispatch',
+                    desc: 'Balances arrival time, live road weather, and verified service ratings.',
                   },
                   {
                     icon: Route,
-                    title: 'Live Road Routing & ETA',
-                    desc: 'Real road paths and live arrival updates every few seconds.',
+                    title: '50 m Arrival & Escrow',
+                    desc: 'Confirms on-site arrival and protects every quote until repair completion.',
                   },
                   {
-                    icon: Shield,
-                    title: 'Verified Partner Network',
-                    desc: 'Trusted garages and specialists with clear accountability.',
+                    icon: ShieldCheck,
+                    title: 'DPDP Act 2023 Privacy',
+                    desc: 'Active-only GPS tracking and 30-day closed route anonymization.',
                   },
                 ].map((item) => (
                   <div
@@ -391,7 +393,7 @@ export default function LandingPage() {
                 Trusted by drivers &amp; local workshops
               </h2>
               <p className="text-muted-foreground text-sm sm:text-base">
-                Real experiences from commuters, highway travelers, and verified service partners.
+                Real scenarios across city commutes, expressways, and verified service bays.
               </p>
             </div>
             <div className="grid md:grid-cols-3 gap-6">
@@ -400,19 +402,19 @@ export default function LandingPage() {
                   name: 'Ananya Verma',
                   role: 'Daily Commuter • Noida',
                   review:
-                    'My car battery died late evening near Sector 62. RescueRoad matched a mechanic within seconds and I could track his arrival live on the map.',
+                    'My car battery died late evening near Sector 62. RescueRoad matched a mechanic within seconds and I approved his quote upfront before watching his live ETA.',
                 },
                 {
                   name: 'Rohan Malhotra',
                   role: 'Highway Traveler • Delhi-Jaipur NH48',
                   review:
-                    'Got a sidewall puncture on the expressway. Seeing the exact ETA and upfront pricing gave me complete peace of mind while waiting.',
+                    'My signal kept dropping after a flat tyre outside town. Having cached local mechanics and automatic dispatch when 4G came back saved me hours.',
                 },
                 {
                   name: 'Vikram Singh',
                   role: 'Partner Mechanic • Singh Auto Care',
                   review:
-                    'Going online on RescueRoad brings verified breakdowns directly to my shop with exact GPS pins—zero wasted calls or confusion.',
+                    'Verified jobs come straight to our workshop with exact vehicle model details and GPS pins—no wasted calls and clear escrow payments on completion.',
                 },
               ].map((test, i) => (
                 <Card
@@ -453,7 +455,7 @@ export default function LandingPage() {
               Ready to hit the road with peace of mind?
             </h2>
             <p className="text-base sm:text-lg text-zinc-600 dark:text-zinc-400 mb-8">
-              Create your free driver or mechanic partner account in less than a minute.
+              Register your vehicles once and carry smart breakdown protection—online or offline—everywhere you drive.
             </p>
             <div className="flex flex-wrap justify-center gap-3.5">
               <Link href="/register">

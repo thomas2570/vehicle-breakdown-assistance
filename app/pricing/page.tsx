@@ -2,21 +2,21 @@ import Link from 'next/link'
 import { PublicPageLayout } from '@/components/shared/PublicPageLayout'
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
-import { Check, Sparkles, Shield, Truck, ArrowRight } from 'lucide-react'
+import { Check, Sparkles, ShieldCheck, Truck, ArrowRight } from 'lucide-react'
 
 const plans = [
   {
     name: 'Pay-As-You-Go',
-    badge: 'No Subscription',
+    badge: 'Zero Subscription',
     price: '₹0',
     period: '/ month',
-    description: 'Ideal for everyday drivers. Pay only when you request roadside assistance.',
+    description: 'Ideal for everyday drivers. Pay only when a verified mechanic helps you.',
     features: [
-      'Free account & unlimited vehicle profiles',
-      'Instant nearby mechanic matching',
-      'Live GPS mechanic tracking & route ETA',
-      'Upfront service callout estimate before dispatch',
-      '24/7 emergency breakdown requests',
+      'Free account & guided vehicle garage profiles',
+      'Live road & weather-smart nearby matching (50 km)',
+      '100 km offline dead-zone cache & SMS emergency fallback',
+      'Fair-price quote screening & 50 m arrival protection',
+      'Protected 4-stage escrow release after service completion',
     ],
     cta: 'Create Free Account',
     href: '/register',
@@ -27,13 +27,13 @@ const plans = [
     badge: 'Most Popular',
     price: '₹499',
     period: '/ year',
-    description: 'Priority dispatch and discounted towing for frequent travelers and highway commuters.',
+    description: 'Priority dispatch and towing discounts for frequent travelers and highway commuters.',
     features: [
       'Everything in Pay-As-You-Go',
       'Zero platform dispatch fee on all rescues',
-      '2 free jumpstarts or tyre changes per year',
-      '20% discount on flatbed towing up to 50 km',
-      'Priority routing during peak hours & rain',
+      '2 complimentary battery jumpstarts or tyre swaps per year',
+      '20% savings on flatbed towing up to 50 km',
+      'Priority support desk during dispute reviews',
     ],
     cta: 'Get Started with Plus',
     href: '/register',
@@ -44,13 +44,13 @@ const plans = [
     badge: 'Teams & Logistics',
     price: 'Custom',
     period: 'per fleet',
-    description: 'Centralized breakdown monitoring and priority mechanic SLAs for commercial fleets.',
+    description: 'Centralized breakdown monitoring, escrow billing, and priority coverage for fleets.',
     features: [
-      'Multi-vehicle fleet dashboard & history',
-      'Dedicated priority dispatch & SLA monitoring',
+      'Multi-vehicle commercial fleet tracking',
+      'Priority highway and regional corridor matching',
       'Consolidated monthly GST invoicing',
-      'Custom coverage radius up to 100 km',
-      'Dedicated account support team',
+      'Extended corridor coverage up to 100 km',
+      'Dedicated escalation and settlement support',
     ],
     cta: 'Contact Sales',
     href: '/contact',
@@ -64,24 +64,24 @@ const standardRates = [
   { service: 'Emergency Fuel Delivery', price: '₹199 + Fuel', note: 'Up to 5L petrol or diesel delivered to your GPS pin' },
   { service: 'On-Spot Engine / Electrical Check', price: 'From ₹499', note: 'Diagnostic scan & minor roadside fix by certified mechanic' },
   { service: 'EV Mobile Emergency Charge', price: 'From ₹799', note: 'Portable boost charge to reach nearest fast charger' },
-  { service: 'Flatbed / Recovery Towing', price: 'From ₹1,299', note: 'Base hookup + per-km transparent rate shown upfront' },
+  { service: 'Flatbed / Recovery Towing', price: 'From ₹1,299', note: 'Base hookup + per-km transparent quote approved upfront' },
 ]
 
 const activeOffers = [
   {
     tag: 'WELCOME OFFER',
     title: '₹0 Platform Fee on Your First Rescue',
-    desc: 'New drivers pay zero RescueRoad convenience fee on their first emergency request — you only pay the verified mechanic service charge.',
+    desc: 'New motorists pay zero RescueRoad platform fee on their first emergency request — only the approved mechanic quote.',
   },
   {
-    tag: 'GARAGE BONUS',
-    title: '20% Off Highway Towing for Registered Vehicles',
-    desc: 'Add your vehicle details in My Vehicles ahead of time and unlock automatic 20% savings on base towing charges.',
+    tag: 'ESCROW SHIELD',
+    title: 'Fair-Price Quote Protection Included',
+    desc: 'Every mechanic repair quote is checked against regional averages, and funds remain protected until verified arrival and repair completion.',
   },
   {
     tag: 'MECHANIC PARTNER OFFER',
     title: '0% Commission for First 30 Days',
-    desc: 'Workshops and independent mechanics joining RescueRoad keep 100% of service earnings during their first month.',
+    desc: 'Workshops and independent mechanics joining RescueRoad keep 100% of verified earnings during their first month.',
   },
 ]
 
@@ -91,19 +91,19 @@ export default function PricingPage() {
       <div className="max-w-6xl mx-auto px-6 sm:px-8 space-y-16">
         <section className="text-center max-w-3xl mx-auto space-y-4 pt-6">
           <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold uppercase tracking-wider bg-primary/10 text-primary">
-            <Sparkles className="w-3.5 h-3.5" /> Transparent Pricing &amp; Offers
+            <Sparkles className="w-3.5 h-3.5" /> Transparent Pricing &amp; Escrow Protection
           </span>
           <h1 className="text-4xl md:text-5xl font-extrabold tracking-tight">
-            Clear Rates When Every Minute Counts
+            Clear Quotes Approved Before Repairs Begin
           </h1>
           <p className="text-lg text-muted-foreground leading-relaxed">
-            No surprise surge fees or hidden callout charges. Know the base pricing upfront, whether you pay per rescue or subscribe for annual highway protection.
+            No surprise surge fees or arbitrary highway towing bills. Review itemized base rates upfront, approve quotes with fair-price protection, and release payment only after repair completion.
           </p>
         </section>
 
         {/* Offers Banner */}
         <section className="space-y-6">
-          <h2 className="text-2xl font-bold tracking-tight text-center">Current Offers</h2>
+          <h2 className="text-2xl font-bold tracking-tight text-center">Included Protections &amp; Offers</h2>
           <div className="grid gap-6 md:grid-cols-3">
             {activeOffers.map((offer) => (
               <Card
@@ -177,7 +177,7 @@ export default function PricingPage() {
           <div className="text-center max-w-2xl mx-auto">
             <h2 className="text-2xl md:text-3xl font-bold">Standard Pay-Per-Rescue Guide</h2>
             <p className="text-muted-foreground mt-2 text-sm">
-              Indicative base callout &amp; labor rates across major cities. Final parts/consumables are approved by you before repair starts.
+              Indicative base callout &amp; labor rates across major cities. Quotes significantly exceeding regional norms are automatically flagged, and extra spare parts require your explicit authorization.
             </p>
           </div>
           <div className="grid gap-4 md:grid-cols-2">
@@ -203,11 +203,11 @@ export default function PricingPage() {
 
         <section className="rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-6 flex flex-col sm:flex-row items-center justify-between gap-4">
           <div className="flex items-center gap-3">
-            <Shield className="w-8 h-8 text-green-600 shrink-0" />
+            <ShieldCheck className="w-8 h-8 text-green-600 shrink-0" />
             <div>
-              <p className="font-semibold">Zero Hidden Charges Guarantee</p>
+              <p className="font-semibold">Escrow Release &amp; Dispute Protection Guarantee</p>
               <p className="text-sm text-muted-foreground">
-                Cancel anytime before the mechanic arrives at zero penalty during pending/searching stages.
+                Cancel penalty-free during Pending/Searching stages, or flag a billing dispute anytime before release for platform Admin resolution.
               </p>
             </div>
           </div>

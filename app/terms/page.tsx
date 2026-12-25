@@ -2,32 +2,36 @@ import { PublicPageLayout } from '@/components/shared/PublicPageLayout'
 
 const sections = [
   {
-    title: '1. Platform Scope',
-    body: 'RescueRoad operates a technology marketplace connecting motorists experiencing vehicle breakdowns with independent roadside mechanics, tyre technicians, battery specialists, and towing providers. RescueRoad facilitates geospatial matching, live tracking, and status updates; actual physical repair and towing services are performed by independent third-party service providers.',
+    title: '1. Platform Role & Scope of Service',
+    body: 'RescueRoad operates a geo-intelligent dispatch and escrow coordination platform connecting drivers experiencing roadside breakdowns with independent verified workshops, mechanics, battery specialists, fuel suppliers, and towing operators. Actual mechanical repair and recovery transport are performed by independent third-party service partners.',
   },
   {
-    title: '2. Eligibility & Account Responsibilities',
-    body: 'You must be at least 18 years old and provide accurate name, email, phone number, and vehicle registration details. You are responsible for maintaining the confidentiality of your login credentials and all activity conducted through your account.',
+    title: '2. Accounts, Eligibility & Permanent Role Separation',
+    body: 'Users must be at least 18 years old and provide truthful contact details and accurate vehicle registration numbers. Each account is permanently assigned a Customer or Mechanic role upon registration to protect platform integrity. Administrative oversight is strictly restricted to authorized RescueRoad operations credentials.',
   },
   {
-    title: '3. Breakdown Requests & Cancellations',
-    body: 'Customers may cancel a breakdown request without platform penalty while the request is in Pending, Searching, Assigned, or En Route stages prior to mechanic arrival. Repeated fraudulent requests or abusive cancellations may result in account suspension.',
+    title: '3. Live, Offline Dead-Zone & SMS Dispatch Requests',
+    body: 'When online, RescueRoad evaluates live proximity, traffic, weather conditions, and partner reliability within 50 km. When signal is unavailable, your device may show locally cached partners within 100 km (marking listings older than 24 hours as unconfirmed) and store your request locally for automatic dispatch once internet reconnects, or generate an SMS fallback command. Offline auto-sync depends on cellular reconnection or manual SMS transmission by the user.',
   },
   {
-    title: '4. Service Fees & Estimates',
-    body: 'Indicative base pricing covers callout and standard roadside diagnosis. Any spare parts, fuel, extra towing mileage beyond base distance, or major workshop repairs must be approved by the customer directly with the provider before work commences.',
+    title: '4. Fair-Price Quotes, 50 m Arrival & Escrow Payments',
+    body: 'Mechanics must submit an itemized repair quote before chargeable work starts, which RescueRoad screens against typical regional pricing. Once you approve and authorize payment protection, funds remain held in escrow until GPS telemetry confirms the mechanic arrived within 50 meters of your pin and you confirm completion—or unless a dispute is raised.',
   },
   {
-    title: '5. Safety & Emergency Conduct',
-    body: 'In the event of a severe road accident, fire, or medical emergency, drivers must immediately contact local emergency services (Police/Ambulance) before or alongside submitting a roadside request. Always move to a safe shoulder or well-lit area when waiting for assistance.',
+    title: '5. Cancellations & Billing Dispute Resolution',
+    body: 'You may cancel a request without platform penalty while it remains Pending, Searching, or Assigned prior to mechanic arrival. If an overcharge, incomplete repair, or service mismatch occurs before final capture, raise a dispute directly on your tracking page. Authorized platform Administrators review dispute logs and either release escrowed payment or issue a customer refund.',
   },
   {
-    title: '6. Limitation of Liability',
-    body: 'While RescueRoad verifies partner profiles and monitors live GPS telemetry, RescueRoad is not liable for indirect, incidental, or consequential vehicle damages arising from pre-existing mechanical faults or third-party repair workmanship, except where prohibited by applicable law.',
+    title: '6. Ratings & Authentic Reviews',
+    body: 'Only customers whose service request has been Completed may submit a 1-to-5-star rating and review. Submitting fake reviews, harassing service partners, or submitting intentionally false emergency pins is grounds for permanent account suspension.',
   },
   {
-    title: '7. Governing Law & Disputes',
-    body: 'These Terms of Service are governed by the laws of India. Any unresolved disputes shall be subject to the exclusive jurisdiction of competent courts in New Delhi, India.',
+    title: '7. Road Safety & Life-Threatening Emergencies',
+    body: 'RescueRoad is not a substitute for police, fire, or emergency medical services. In severe collisions, vehicle fires, or injuries, immediately dial local emergency authorities (112 in India) and move safely off active traffic lanes before requesting roadside support.',
+  },
+  {
+    title: '8. Governing Law & Jurisdiction',
+    body: 'These Terms of Service are governed by the laws of India, including the Digital Personal Data Protection Act, 2023. Unresolved disputes fall under the exclusive jurisdiction of competent courts in New Delhi / Noida, India.',
   },
 ]
 
@@ -41,12 +45,12 @@ export default function TermsOfServicePage() {
           </span>
           <h1 className="text-4xl font-extrabold tracking-tight">Terms of Service</h1>
           <p className="text-sm text-muted-foreground">
-            Effective Date: January 1, 2026 • RescueRoad Technologies
+            Effective Date: December 26, 2026 • RescueRoad Technologies
           </p>
         </header>
 
         <p className="text-sm text-muted-foreground leading-relaxed">
-          By accessing or using the RescueRoad platform, you agree to be bound by these Terms of Service. Please read them carefully before requesting roadside assistance.
+          By registering an account, caching regional data, submitting an emergency request, or approving a service quote on RescueRoad, you agree to these Terms of Service. Please review every section carefully.
         </p>
 
         <div className="space-y-7">

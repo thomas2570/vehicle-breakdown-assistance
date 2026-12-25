@@ -4,28 +4,28 @@ import { Button } from '@/components/ui/button'
 
 const clauses = [
   {
-    title: '1. Independent Partner Relationship',
-    body: 'Mechanics, workshops, and towing operators registered on RescueRoad operate as independent contractors and business entities, not employees of RescueRoad. Partners retain sole control over their working hours, availability toggle, tools, and repair execution.',
+    title: '1. Independent Contractor & Dedicated Partner Account',
+    body: 'Mechanics, workshops, mobile technicians, and towing operators on RescueRoad operate as independent businesses, not employees of RescueRoad. Mechanic accounts are permanently locked to the partner workspace and retain full autonomy over workshop hours via the Online/Offline toggle.',
   },
   {
-    title: '2. Onboarding & Verification Standards',
-    body: 'Partners must provide accurate business name, primary contact name, valid phone number, service specialty (Mechanic, Tyre Repair, Battery, Fuel Delivery, Towing, EV Charging, or Roadside Assistance), and valid shop/service coordinates. Providing misleading credentials or operating without required local licenses may lead to immediate removal.',
+    title: '2. Onboarding Verification & Accurate Workshop Coordinates',
+    body: 'Partners must maintain truthful business names, contact names, active phone numbers, authentic service categories (Mechanic, Tyre Repair, Battery, Fuel Delivery, Towing, EV Charging, or Roadside Assistance), and accurate shop coordinates. Misleading listings may be paused offline or permanently removed by Platform Administration.',
   },
   {
-    title: '3. Availability & Live GPS Telemetry',
-    body: 'When toggled Online or actively handling an En Route job, partners agree to broadcast accurate GPS coordinates so customers receive truthful arrival ETAs. Partners should toggle Offline when unable to accept dispatches to maintain platform response quality.',
+    title: '3. Availability Discipline & Live GPS Broadcasting',
+    body: 'While Online or assigned to an active rescue, partners agree to transmit accurate real-time GPS coordinates so customers receive dependable arrival ETAs. Partners must toggle Offline when unable to respond promptly to dispatches.',
   },
   {
-    title: '4. Job Acceptance & Status Accuracy',
-    body: 'Upon accepting an assigned breakdown request, partners must promptly proceed to the breakdown site and update job milestones accurately (En Route → Arrived → In Progress → Completed). Declining an assigned job returns it to the search pool for another nearby partner.',
+    title: '4. 50-Meter Arrival Verification & Honest Milestones',
+    body: 'Partners must accept or decline incoming breakdown assignments promptly and follow accurate milestones (En Route → Arrived → In Progress → Completed). Arrival confirmation uses 50-meter GPS proximity verification at the customer’s breakdown pin; spoofing coordinates or falsely triggering arrival status is strictly prohibited.',
   },
   {
-    title: '5. Transparent Customer Quotes & Conduct',
-    body: 'Partners must communicate all repair, spare part, or towing charges clearly before performing chargeable work. Harassment, off-platform price gouging, or unsafe roadside practices are strictly prohibited and result in permanent deactivation.',
+    title: '5. Fair-Price Quotes, Escrow Workflow & Dispute Compliance',
+    body: 'Before performing repair work, partners must issue an itemized quote through the platform. Quotes exceeding fair regional thresholds by abnormal margins are automatically rejected. Payment stays protected in escrow upon customer authorization and is released once verified arrival and repair completion occur. If a dispute is raised, RescueRoad Administrators review service telemetry and quote logs to release funds or refund the customer.',
   },
   {
-    title: '6. Safety, Tools & Insurance',
-    body: 'Partners are responsible for maintaining safe recovery vehicles, reflective roadside safety gear, calibrated diagnostic tools, and applicable commercial/liability insurance as required by local transport laws.',
+    title: '6. Reputation Integrity & Roadside Safety Gear',
+    body: 'Partner trust scores reflect verified completion ratings over time—creating an even playing field for newly verified shops while rewarding sustained reliability. Soliciting fake ratings, demanding off-platform cash surges, or operating without safe towing/safety equipment results in immediate account termination.',
   },
 ]
 
@@ -39,12 +39,12 @@ export default function MechanicTermsPage() {
           </span>
           <h1 className="text-4xl font-extrabold tracking-tight">Mechanic Partner Terms</h1>
           <p className="text-sm text-muted-foreground">
-            Effective Date: January 1, 2026 • RescueRoad Partner Network
+            Effective Date: December 26, 2026 • RescueRoad Partner Network
           </p>
         </header>
 
         <p className="text-sm text-muted-foreground leading-relaxed">
-          These Mechanic Partner Terms govern your participation as a roadside service provider on the RescueRoad platform. By registering a shop or accepting breakdown jobs, you agree to uphold the standards below.
+          These Mechanic Partner Terms govern your participation as a roadside repair or recovery service provider on RescueRoad. By toggling Online or accepting breakdown dispatches, you agree to abide by these operational, pricing, and safety standards.
         </p>
 
         <div className="space-y-7">
@@ -60,7 +60,7 @@ export default function MechanicTermsPage() {
           <p className="text-sm text-muted-foreground">
             Ready to join our verified roadside partner network?
           </p>
-          <Link href="/register">
+          <Link href="/register?role=mechanic">
             <Button>Register as Mechanic Partner</Button>
           </Link>
         </div>
