@@ -4,9 +4,16 @@ import { backendFetch } from '@/lib/api/backend'
 import type { Vehicle } from '@/lib/api/types'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
-import { Car } from 'lucide-react'
+import { Car, Bike, Truck } from 'lucide-react'
 import { deleteVehicle } from './actions'
 import { AddVehicleForm } from '@/components/dashboard/AddVehicleForm'
+
+function VehicleTypeIcon({ type }: { type: string }) {
+  const normalized = (type || '').toLowerCase()
+  if (normalized === 'bike') return <Bike className="h-5 w-5 text-primary" />
+  if (normalized === 'truck') return <Truck className="h-5 w-5 text-primary" />
+  return <Car className="h-5 w-5 text-primary" />
+}
 
 export default async function VehiclesPage() {
   const session = await getSession()
@@ -34,7 +41,7 @@ export default async function VehiclesPage() {
               <CardHeader className="flex flex-row items-center justify-between pb-2">
                 <div className="flex items-center gap-2">
                   <div className="p-2 bg-primary/10 rounded-lg">
-                    <Car className="h-5 w-5 text-primary" />
+                    <VehicleTypeIcon type={vehicle.vehicle_type} />
                   </div>
                   <div>
                     <CardTitle className="text-lg">
