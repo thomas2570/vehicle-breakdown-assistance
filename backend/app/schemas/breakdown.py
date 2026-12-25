@@ -92,6 +92,7 @@ class BreakdownResponse(BaseModel):
     dispute_reason: str | None = None
     customer_rating: int | None = None
     customer_review: str | None = None
+    client_outbox_id: str | None = None
     created_at: datetime
 
     model_config = ConfigDict(from_attributes=True)
@@ -126,6 +127,25 @@ class DisputeCreateRequest(BaseModel):
 class ServiceRatingRequest(BaseModel):
     stars: int = Field(ge=1, le=5)
     review: str | None = Field(default=None, max_length=400)
+
+
+class OfflineSyncRequest(BaseModel):
+    """
+    Queued dead-zone breakdown request flushed in FIFO order when connectivity
+    resumes, accompanied by client SHA-256 integrity checksum.
+    """
+
+    client_outbox_id: str = Field(min_length=8, max_length=64)
+    vehicle_id: int = Field(gt=0)
+    problem_type: str = Field(min_length=2, max_length=100)
+    description: str | None = Field(default=None, max_length=1000)
+    latitude: float = Field(ge=-90, le=90)
+    longitude: float = Field(ge=-180, le=180)
+    target_provider_id: int | None = None
+    road_env: str = Field(default="auto", pattern="^(auto|urban|motorway|remote)$")
+    weather: str = Field(default="auto", pattern="^(auto|clear|rain|fog)$")
+    client_created_at: str = Field(min_length=10, max_length=64)
+    checksum_sha256: str = Field(min_length=64, max_length=64)
 
 
 class SmsDispatchRequest(BaseModel):

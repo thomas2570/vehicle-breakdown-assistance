@@ -24,6 +24,7 @@ from app.schemas.breakdown import (
     BreakdownStatus,
     BreakdownStatusUpdate,
     DisputeCreateRequest,
+    OfflineSyncRequest,
     QuoteCreateRequest,
     ServiceRatingRequest,
     SmsDispatchRequest,
@@ -40,6 +41,7 @@ from app.security.dependencies import (
 from app.services.breakdown_service import (
     ALLOWED_STATUS_TRANSITIONS,
     assign_best_provider,
+    compute_outbox_checksum,
     create_breakdown,
     delete_breakdown,
     find_nearby_providers_for_breakdown,
@@ -87,6 +89,95 @@ def _get_customer_or_admin_breakdown(
             detail="Breakdown request not found",
         )
     return breakdown
+
+
+@router.post(
+    "/offline-sync",
+    response_model=BreakdownDetailResponse,
+    status_code=status.HTTP_200_OK,
+)
+def sync_offline_outbox_breakdown(
+    payload: OfflineSyncRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """
+    Re-synchronize a queued offline dead-zone breakdown request in FIFO order.
+    Verifies the SHA-256 payload checksum and enforces idempotency by client_outbox_id.
+    """
+    expected_digest = compute_outbox_checksum(
+        client_outbox_id=payload.client_outbox_id,
+        vehicle_id=payload.vehicle_id,
+        problem_type=payload.problem_type,
+        latitude=payload.latitude,
+        longitude=payload.longitude,
+        client_created_at=payload.client_created_at,
+    )
+    if not hmac.compare_digest(payload.checksum_sha256.lower(), expected_digest):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Offline outbox checksum verification failed.",
+        )
+
+    existing = (
+        db.query(BreakdownRequest)
+        .filter(
+            BreakdownRequest.user_id == current_user.id,
+            BreakdownRequest.client_outbox_id == payload.client_outbox_id,
+        )
+        .first()
+    )
+    if existing is not None:
+        return to_breakdown_detail(existing)
+
+    vehicle = get_user_vehicle(
+        db=db,
+        user_id=current_user.id,
+        vehicle_id=payload.vehicle_id,
+    )
+    if vehicle is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Vehicle not found",
+        )
+
+    note_prefix = f"[Queued Offline at {payload.client_created_at}]"
+    merged_desc = (
+        f"{payload.description.strip()} {note_prefix}"
+        if payload.description and payload.description.strip()
+        else note_prefix
+    )
+
+    breakdown = BreakdownRequest(
+        user_id=current_user.id,
+        vehicle_id=payload.vehicle_id,
+        problem_type=payload.problem_type.strip().upper(),
+        description=merged_desc,
+        latitude=payload.latitude,
+        longitude=payload.longitude,
+        status="SEARCHING",
+        client_outbox_id=payload.client_outbox_id,
+        checksum_sha256=expected_digest,
+    )
+    db.add(breakdown)
+    db.commit()
+    db.refresh(breakdown)
+
+    try:
+        assign_best_provider(
+            db=db,
+            breakdown=breakdown,
+            radius_km=100.0,
+            provider_id=payload.target_provider_id,
+            road_env=payload.road_env,
+            weather=payload.weather,
+        )
+    except HTTPException:
+        # Leave in SEARCHING cleanly if no mechanic is currently within 100 km
+        pass
+
+    hydrated = get_breakdown_by_id(db=db, breakdown_id=breakdown.id) or breakdown
+    return to_breakdown_detail(hydrated)
 
 
 @router.post(

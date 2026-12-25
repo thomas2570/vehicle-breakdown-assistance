@@ -308,5 +308,13 @@ def ensure_database_ready() -> None:
                     conn.execute(
                         text("ALTER TABLE breakdown_requests ADD COLUMN customer_review VARCHAR(400) NULL")
                     )
+                if "client_outbox_id" not in breakdown_cols:
+                    conn.execute(
+                        text("ALTER TABLE breakdown_requests ADD COLUMN client_outbox_id VARCHAR(64) NULL")
+                    )
+                if "checksum_sha256" not in breakdown_cols:
+                    conn.execute(
+                        text("ALTER TABLE breakdown_requests ADD COLUMN checksum_sha256 VARCHAR(64) NULL")
+                    )
 
         _DB_INITIALIZED = True

@@ -1,3 +1,4 @@
+import hashlib
 from fastapi import HTTPException, status
 from sqlalchemy.orm import Session, joinedload
 
@@ -191,6 +192,24 @@ def get_provider_breakdowns(
     )
 
 
+def compute_outbox_checksum(
+    client_outbox_id: str,
+    vehicle_id: int,
+    problem_type: str,
+    latitude: float,
+    longitude: float,
+    client_created_at: str,
+) -> str:
+    """
+    Compute canonical SHA-256 checksum matching the offline browser outbox queue.
+    """
+    canonical = (
+        f"{client_outbox_id}|{vehicle_id}|{problem_type.strip().upper()}|"
+        f"{latitude:.6f}|{longitude:.6f}|{client_created_at.strip()}"
+    )
+    return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+
+
 def to_breakdown_detail(breakdown: BreakdownRequest) -> BreakdownDetailResponse:
     """
     Serialize a BreakdownRequest with customer, vehicle, and provider info.
@@ -222,6 +241,7 @@ def to_breakdown_detail(breakdown: BreakdownRequest) -> BreakdownDetailResponse:
         dispute_reason=breakdown.dispute_reason,
         customer_rating=breakdown.customer_rating,
         customer_review=breakdown.customer_review,
+        client_outbox_id=breakdown.client_outbox_id,
         created_at=breakdown.created_at,
         customer_name=breakdown.user.full_name if breakdown.user else None,
         customer_phone=breakdown.user.phone if breakdown.user else None,
