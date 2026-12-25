@@ -13,9 +13,28 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { getNearbyMechanics, submitBreakdownRequest } from './actions'
-import { MapPin, Navigation, AlertTriangle, Star, Phone, Wrench, CheckCircle2 } from 'lucide-react'
+import {
+  MapPin,
+  Navigation,
+  AlertTriangle,
+  Phone,
+  Wrench,
+  CheckCircle2,
+  ShieldCheck,
+  Clock,
+  Zap,
+  CloudSun,
+  CloudRain,
+  CloudFog,
+  SlidersHorizontal,
+} from 'lucide-react'
 import DynamicMap, { type MapMarker } from '@/components/realtime/DynamicMap'
-import type { Vehicle } from '@/lib/api/types'
+import type {
+  EnvironmentContextInfo,
+  RoadEnvironment,
+  Vehicle,
+  WeatherCondition,
+} from '@/lib/api/types'
 
 interface NearbyMechanicItem {
   id: string
@@ -28,6 +47,15 @@ interface NearbyMechanicItem {
   current_lat: number
   current_lng: number
   phone?: string
+  geohash?: string | null
+  bayesian_trust?: number
+  completed_jobs?: number
+  estimated_eta_minutes?: number | null
+  road_distance_km?: number | null
+  utility_score?: number | null
+  traffic_factor?: number
+  weather_factor?: number
+  dispatch_latency_ms?: number | null
 }
 
 const problems = [
@@ -55,15 +83,31 @@ export default function RequestHelpPage() {
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [nearbyMechanics, setNearbyMechanics] = useState<NearbyMechanicItem[]>([])
+  const [envInfo, setEnvInfo] = useState<EnvironmentContextInfo | null>(null)
   const [mapLoading, setMapLoading] = useState(false)
   const [selectedMechanic, setSelectedMechanic] = useState<NearbyMechanicItem | null>(null)
+  const [roadEnv, setRoadEnv] = useState<RoadEnvironment>('auto')
+  const [weather, setWeather] = useState<WeatherCondition>('auto')
+  const [showDemoOverrides, setShowDemoOverrides] = useState(false)
 
-  const loadNearby = useCallback(async (lat: number, lng: number) => {
-    setMapLoading(true)
-    const { mechanics } = await getNearbyMechanics(lat, lng)
-    setNearbyMechanics((mechanics || []) as NearbyMechanicItem[])
-    setMapLoading(false)
-  }, [])
+  const loadNearby = useCallback(
+    async (
+      lat: number,
+      lng: number,
+      envOverride?: RoadEnvironment,
+      weatherOverride?: WeatherCondition
+    ) => {
+      setMapLoading(true)
+      const { mechanics, environment } = await getNearbyMechanics(lat, lng, {
+        roadEnv: envOverride ?? roadEnv,
+        weather: weatherOverride ?? weather,
+      })
+      setNearbyMechanics((mechanics || []) as NearbyMechanicItem[])
+      if (environment) setEnvInfo(environment)
+      setMapLoading(false)
+    },
+    [roadEnv, weather]
+  )
 
   const acquireGps = useCallback(
     (fallbackToDefault = false) => {
@@ -126,42 +170,61 @@ export default function RequestHelpPage() {
     fetchVehicles()
   }, [])
 
-  // Auto-detect GPS and populate the map immediately without blocking UI
+  // Auto-detect GPS and populate the map + live conditions immediately without blocking UI
   useEffect(() => {
+    let active = true
     Promise.resolve().then(() => {
+      if (!active) return
       setLocation(DEFAULT_COORDS)
       setLocationSource('fallback')
-      loadNearby(DEFAULT_COORDS.lat, DEFAULT_COORDS.lng)
+      getNearbyMechanics(DEFAULT_COORDS.lat, DEFAULT_COORDS.lng).then(
+        ({ mechanics, environment }) => {
+          if (!active) return
+          setNearbyMechanics((mechanics || []) as NearbyMechanicItem[])
+          if (environment) setEnvInfo(environment)
+        }
+      )
       if ('geolocation' in navigator) {
         navigator.geolocation.getCurrentPosition(
           async (position) => {
+            if (!active) return
             const coords = {
               lat: position.coords.latitude,
               lng: position.coords.longitude,
             }
             setLocation(coords)
             setLocationSource('gps')
-            await loadNearby(coords.lat, coords.lng)
+            const { mechanics, environment } = await getNearbyMechanics(
+              coords.lat,
+              coords.lng
+            )
+            if (!active) return
+            setNearbyMechanics((mechanics || []) as NearbyMechanicItem[])
+            if (environment) setEnvInfo(environment)
           },
           () => {},
           { enableHighAccuracy: false, maximumAge: 60000, timeout: 6000 }
         )
       }
     })
-  }, [loadNearby])
+    return () => {
+      active = false
+    }
+  }, [])
 
   // Refresh nearby mechanics' live GPS positions every 5s
   useEffect(() => {
     if (!location) return
     const timer = setInterval(() => {
-      getNearbyMechanics(location.lat, location.lng).then(({ mechanics }) => {
-        if (mechanics) {
-          setNearbyMechanics(mechanics as NearbyMechanicItem[])
+      getNearbyMechanics(location.lat, location.lng, { roadEnv, weather }).then(
+        ({ mechanics, environment }) => {
+          if (mechanics) setNearbyMechanics(mechanics as NearbyMechanicItem[])
+          if (environment) setEnvInfo(environment)
         }
-      })
+      )
     }, 5000)
     return () => clearInterval(timer)
-  }, [location])
+  }, [location, roadEnv, weather])
 
   const handleMapClick = async (lat: number, lng: number) => {
     setError(null)
@@ -187,11 +250,16 @@ export default function RequestHelpPage() {
       setLocation(activeLocation)
     }
 
+    const effectiveRoad = roadEnv === 'auto' ? (envInfo?.road_env ?? 'auto') : roadEnv
+    const effectiveWeather = weather === 'auto' ? (envInfo?.weather ?? 'auto') : weather
+
     setSubmitting(true)
     formData.set('vehicle_id', selectedVehicleId)
     formData.set('problem_type', problemType)
     formData.set('lat', activeLocation.lat.toString())
     formData.set('lng', activeLocation.lng.toString())
+    formData.set('road_env', effectiveRoad)
+    formData.set('weather', effectiveWeather)
     if (selectedMechanic) {
       formData.set('target_mechanic_id', selectedMechanic.id)
     }
@@ -300,10 +368,93 @@ export default function RequestHelpPage() {
               />
             </div>
 
+            {/* Auto-Detected Live Road & Weather Banner (Zero API Keys) */}
+            <div className="rounded-xl border bg-zinc-50 dark:bg-zinc-900/60 p-3 text-xs space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  {envInfo?.weather === 'fog' ? (
+                    <CloudFog className="w-4 h-4 text-amber-600 shrink-0" />
+                  ) : envInfo?.weather === 'rain' ? (
+                    <CloudRain className="w-4 h-4 text-blue-600 shrink-0" />
+                  ) : (
+                    <CloudSun className="w-4 h-4 text-emerald-600 shrink-0" />
+                  )}
+                  <span className="font-medium text-foreground">
+                    {envInfo
+                      ? `${roadEnv === 'auto' && weather === 'auto' ? 'Auto-Detected:' : 'Active:'} ${envInfo.road_label} • ${envInfo.weather_label}`
+                      : 'Detecting road & weather conditions automatically...'}
+                  </span>
+                  {envInfo && (
+                    <span className="text-[11px] text-muted-foreground font-mono">
+                      (α={envInfo.traffic_factor.toFixed(2)}×, β={envInfo.weather_factor.toFixed(2)}×)
+                    </span>
+                  )}
+                </div>
+
+                <div className="flex items-center gap-2">
+                  {nearbyMechanics[0]?.dispatch_latency_ms != null && (
+                    <span className="inline-flex items-center gap-1 font-mono text-[11px] text-emerald-700 dark:text-emerald-400">
+                      <Zap className="w-3 h-3" />
+                      GISTALL • {nearbyMechanics[0].dispatch_latency_ms} ms
+                    </span>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => setShowDemoOverrides((v) => !v)}
+                    className="inline-flex items-center gap-1 text-[11px] text-muted-foreground hover:text-foreground underline"
+                  >
+                    <SlidersHorizontal className="w-3 h-3" />
+                    {showDemoOverrides ? 'Hide' : 'Simulate'}
+                  </button>
+                </div>
+              </div>
+
+              {showDemoOverrides && (
+                <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-zinc-200 dark:border-zinc-800">
+                  <span className="font-medium text-muted-foreground">Road:</span>
+                  {(['auto', 'urban', 'motorway', 'remote'] as RoadEnvironment[]).map((env) => (
+                    <button
+                      key={env}
+                      type="button"
+                      onClick={() => {
+                        setRoadEnv(env)
+                        if (location) loadNearby(location.lat, location.lng, env, weather)
+                      }}
+                      className={`px-2 py-0.5 rounded-md capitalize transition-colors ${
+                        roadEnv === env
+                          ? 'bg-primary text-primary-foreground font-medium'
+                          : 'bg-background border hover:bg-zinc-100 dark:hover:bg-zinc-800'
+                      }`}
+                    >
+                      {env}
+                    </button>
+                  ))}
+                  <span className="font-medium text-muted-foreground ml-1">Weather:</span>
+                  {(['auto', 'clear', 'rain', 'fog'] as WeatherCondition[]).map((w) => (
+                    <button
+                      key={w}
+                      type="button"
+                      onClick={() => {
+                        setWeather(w)
+                        if (location) loadNearby(location.lat, location.lng, roadEnv, w)
+                      }}
+                      className={`px-2 py-0.5 rounded-md capitalize transition-colors ${
+                        weather === w
+                          ? 'bg-amber-600 text-white font-medium'
+                          : 'bg-background border hover:bg-zinc-100 dark:hover:bg-zinc-800'
+                      }`}
+                    >
+                      {w}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+
             {/* Nearby Mechanics List below the Map */}
             <div className="space-y-2">
               <div className="flex items-center justify-between text-sm font-medium">
-                <span>Available Mechanics Nearby</span>
+                <span>GISTALL Ranked Mechanics (Geohash + A* ETA + Bayesian Trust)</span>
                 {mapLoading && (
                   <span className="text-xs text-muted-foreground">Scanning...</span>
                 )}
@@ -311,8 +462,11 @@ export default function RequestHelpPage() {
 
               {nearbyMechanics.length > 0 ? (
                 <div className="grid gap-2 sm:grid-cols-2">
-                  {nearbyMechanics.map((m) => {
+                  {nearbyMechanics.map((m, idx) => {
                     const isSelected = selectedMechanic?.id === m.id
+                    const trustVal = m.bayesian_trust ?? 0.5
+                    const scorePct =
+                      m.utility_score != null ? Math.round(m.utility_score * 100) : null
                     return (
                       <button
                         key={m.id}
@@ -331,22 +485,51 @@ export default function RequestHelpPage() {
                             <Wrench className="w-3.5 h-3.5 text-green-600 shrink-0" />
                             <span>{m.shop_name}</span>
                           </div>
-                          {isSelected && (
-                            <CheckCircle2 className="w-4 h-4 text-primary shrink-0" />
-                          )}
+                          <div className="flex items-center gap-1 shrink-0">
+                            {idx === 0 && (
+                              <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300">
+                                Best Match
+                              </span>
+                            )}
+                            {isSelected && <CheckCircle2 className="w-4 h-4 text-primary" />}
+                          </div>
                         </div>
-                        <div className="mt-1 flex items-center gap-3 text-xs text-muted-foreground">
+
+                        <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
                           <span className="font-medium text-foreground">
                             {m.distanceLabel} away
                           </span>
+                          {m.estimated_eta_minutes != null && (
+                            <span className="flex items-center gap-0.5 text-blue-600 dark:text-blue-400 font-medium">
+                              <Clock className="w-3 h-3" /> ~{m.estimated_eta_minutes} min
+                            </span>
+                          )}
                           <span className="flex items-center gap-0.5">
-                            <Star className="w-3 h-3 text-amber-500 fill-amber-500" />
-                            {m.rating.toFixed(1)}
+                            <ShieldCheck className="w-3 h-3 text-emerald-600" />
+                            Trust {trustVal.toFixed(2)} (
+                            {m.completed_jobs && m.completed_jobs > 0
+                              ? `${m.completed_jobs} jobs`
+                              : 'New'}
+                            )
                           </span>
+                        </div>
+
+                        <div className="mt-1 flex flex-wrap items-center gap-2 text-[11px] text-muted-foreground">
+                          {scorePct != null && (
+                            <span className="font-mono text-foreground font-medium">
+                              Sᵢ: {scorePct}%
+                            </span>
+                          )}
+                          {m.geohash && (
+                            <span className="font-mono px-1.5 py-0.2 rounded bg-zinc-100 dark:bg-zinc-800">
+                              #{m.geohash}
+                            </span>
+                          )}
                           <span className="capitalize">
                             {m.service_type.toLowerCase().replace(/_/g, ' ')}
                           </span>
                         </div>
+
                         {m.phone && (
                           <div className="mt-1 text-xs text-muted-foreground flex items-center gap-1">
                             <Phone className="w-3 h-3" /> {m.phone}

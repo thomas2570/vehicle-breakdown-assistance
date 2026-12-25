@@ -4,7 +4,13 @@ import { redirect } from 'next/navigation'
 import { revalidatePath } from 'next/cache'
 import { backendFetch, parseDistanceKm } from '@/lib/api/backend'
 import { getToken } from '@/lib/api/session'
-import type { BreakdownRequest, NearbyProvider } from '@/lib/api/types'
+import type {
+  BreakdownRequest,
+  EnvironmentContextInfo,
+  NearbyProvider,
+  RoadEnvironment,
+  WeatherCondition,
+} from '@/lib/api/types'
 
 export async function submitBreakdownRequest(formData: FormData) {
   const token = await getToken()
@@ -17,6 +23,14 @@ export async function submitBreakdownRequest(formData: FormData) {
   const longitude = parseFloat(formData.get('lng') as string)
   const targetMechanicRaw = formData.get('target_mechanic_id') as string | null
   const targetProviderId = targetMechanicRaw ? Number(targetMechanicRaw) : null
+  const roadEnvRaw = ((formData.get('road_env') as string) || 'auto').trim()
+  const weatherRaw = ((formData.get('weather') as string) || 'auto').trim()
+  const road_env = ['auto', 'urban', 'motorway', 'remote'].includes(roadEnvRaw)
+    ? roadEnvRaw
+    : 'auto'
+  const weather = ['auto', 'clear', 'rain', 'fog'].includes(weatherRaw)
+    ? weatherRaw
+    : 'auto'
 
   if (!vehicle_id || Number.isNaN(vehicle_id)) {
     return { error: 'Please select a vehicle.' }
@@ -53,8 +67,12 @@ export async function submitBreakdownRequest(formData: FormData) {
     body: JSON.stringify({ status: 'SEARCHING' }),
   })
 
-  // 3. Assign selected provider or auto-assign best nearby provider
-  const assignQuery = new URLSearchParams({ radius_km: '50' })
+  // 3. Assign selected provider or auto-assign best nearby provider using GISTALL S_i
+  const assignQuery = new URLSearchParams({
+    radius_km: '50',
+    road_env,
+    weather,
+  })
   if (targetProviderId && Number.isFinite(targetProviderId)) {
     assignQuery.set('provider_id', String(targetProviderId))
   }
@@ -75,23 +93,48 @@ export async function submitBreakdownRequest(formData: FormData) {
 export async function getNearbyMechanics(
   lat: number,
   lng: number,
-  serviceType?: string
+  options: {
+    serviceType?: string
+    roadEnv?: RoadEnvironment
+    weather?: WeatherCondition
+  } = {}
 ) {
-  const params = new URLSearchParams({
+  const roadEnv = options.roadEnv || 'auto'
+  const weather = options.weather || 'auto'
+
+  const envParams = new URLSearchParams({
+    latitude: String(lat),
+    longitude: String(lng),
+    road_env: roadEnv,
+    weather,
+  })
+
+  const nearbyParams = new URLSearchParams({
     latitude: String(lat),
     longitude: String(lng),
     radius_km: '50',
+    road_env: roadEnv,
+    weather,
   })
-  if (serviceType) {
-    params.set('service_type', serviceType)
+  if (options.serviceType) {
+    nearbyParams.set('service_type', options.serviceType)
   }
 
-  const { data, error } = await backendFetch<NearbyProvider[]>(
-    `/api/v1/location/nearby-providers?${params.toString()}`
-  )
+  const [{ data: envData }, { data, error }] = await Promise.all([
+    backendFetch<EnvironmentContextInfo>(
+      `/api/v1/location/environment?${envParams.toString()}`
+    ),
+    backendFetch<NearbyProvider[]>(
+      `/api/v1/location/nearby-providers?${nearbyParams.toString()}`
+    ),
+  ])
 
   if (error || !data) {
-    return { error: error || 'Could not fetch mechanics', mechanics: [] }
+    return {
+      error: error || 'Could not fetch mechanics',
+      mechanics: [],
+      environment: envData ?? null,
+    }
   }
 
   const mechanics = data.map((p) => ({
@@ -105,9 +148,23 @@ export async function getNearbyMechanics(
     current_lat: p.latitude,
     current_lng: p.longitude,
     phone: p.phone,
+    geohash: p.geohash ?? null,
+    bayesian_trust: p.bayesian_trust ?? 0.5,
+    completed_jobs: p.completed_jobs ?? 0,
+    estimated_eta_minutes: p.estimated_eta_minutes ?? null,
+    road_distance_km: p.road_distance_km ?? null,
+    utility_score: p.utility_score ?? null,
+    traffic_factor: p.traffic_factor ?? 1.0,
+    weather_factor: p.weather_factor ?? 1.0,
+    astar_nodes_explored: p.astar_nodes_explored ?? null,
+    dijkstra_nodes_explored: p.dijkstra_nodes_explored ?? null,
+    dispatch_latency_ms: p.dispatch_latency_ms ?? null,
   }))
 
-  return { mechanics }
+  return {
+    mechanics,
+    environment: envData ?? null,
+  }
 }
 
 export async function cancelBreakdownRequest(requestId: number | string) {
@@ -119,12 +176,9 @@ export async function cancelBreakdownRequest(requestId: number | string) {
     token,
   })
 
-  if (error) {
-    return { error }
-  }
+  if (error) return { error }
 
   revalidatePath('/customer/dashboard')
   revalidatePath('/customer/dashboard/history')
-  revalidatePath(`/customer/dashboard/request/${requestId}`)
   return { success: true }
 }

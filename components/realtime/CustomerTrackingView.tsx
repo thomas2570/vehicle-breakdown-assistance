@@ -14,6 +14,7 @@ import {
   Phone,
   Gauge,
   Route,
+  ShieldCheck,
 } from 'lucide-react'
 import DynamicMap, { type MapMarker } from '@/components/realtime/DynamicMap'
 import { CancelRequestButton } from '@/components/dashboard/CancelRequestButton'
@@ -358,6 +359,53 @@ export function CustomerTrackingView({
               <div className="col-span-2 text-xs text-muted-foreground">
                 Last GPS sync: {lastUpdatedLabel}
               </div>
+            </CardContent>
+          </Card>
+        )}
+
+        {request.dispatch_score != null && (
+          <Card>
+            <CardHeader className="pb-2">
+              <CardTitle className="text-sm flex items-center gap-1.5">
+                <ShieldCheck className="w-4 h-4 text-emerald-600" />
+                GISTALL Match Breakdown
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="grid grid-cols-2 gap-2 text-xs">
+              <div className="p-2.5 rounded-lg bg-zinc-50 dark:bg-zinc-900 border">
+                <span className="text-muted-foreground">Utility Score (Sᵢ)</span>
+                <p className="font-semibold text-sm mt-0.5">
+                  {Math.round(request.dispatch_score * 100)}%
+                </p>
+              </div>
+              <div className="p-2.5 rounded-lg bg-zinc-50 dark:bg-zinc-900 border">
+                <span className="text-muted-foreground">Bayesian Trust (Rᵢ)</span>
+                <p className="font-semibold text-sm mt-0.5">
+                  {(request.dispatch_trust_score ?? 0.5).toFixed(3)}
+                </p>
+              </div>
+              {request.dispatch_eta_minutes != null && (
+                <div className="p-2.5 rounded-lg bg-zinc-50 dark:bg-zinc-900 border">
+                  <span className="text-muted-foreground">A* Initial ETA</span>
+                  <p className="font-semibold text-sm mt-0.5">
+                    ~{request.dispatch_eta_minutes} min
+                  </p>
+                </div>
+              )}
+              {request.dispatch_latency_ms != null && (
+                <div className="p-2.5 rounded-lg bg-zinc-50 dark:bg-zinc-900 border">
+                  <span className="text-muted-foreground">Dispatch Speed</span>
+                  <p className="font-semibold text-sm mt-0.5 font-mono">
+                    {request.dispatch_latency_ms} ms
+                  </p>
+                </div>
+              )}
+              {(request.dispatch_road_env || request.dispatch_weather) && (
+                <div className="col-span-2 text-muted-foreground capitalize">
+                  Conditions: {request.dispatch_road_env || 'urban'} road •{' '}
+                  {request.dispatch_weather || 'clear'} weather
+                </div>
+              )}
             </CardContent>
           </Card>
         )}

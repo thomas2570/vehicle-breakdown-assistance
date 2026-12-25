@@ -19,6 +19,21 @@ export type ServiceType =
   | 'EV_CHARGING'
   | 'ROADSIDE_ASSISTANCE'
 
+export type RoadEnvironment = 'auto' | 'urban' | 'motorway' | 'remote'
+export type WeatherCondition = 'auto' | 'clear' | 'rain' | 'fog'
+
+export interface EnvironmentContextInfo {
+  road_env: 'urban' | 'motorway' | 'remote'
+  weather: 'clear' | 'rain' | 'fog'
+  road_label: string
+  weather_label: string
+  temperature_c?: number | null
+  visibility_m?: number | null
+  traffic_factor: number
+  weather_factor: number
+  source: string
+}
+
 export interface BackendUser {
   id: number
   full_name: string
@@ -43,13 +58,16 @@ export interface Vehicle {
 
 export interface Provider {
   id: number
+  user_id?: number | null
   business_name: string
   contact_name: string
   phone: string
   service_type: ServiceType
   latitude: number
   longitude: number
+  geohash?: string | null
   rating: number
+  completed_jobs?: number
   is_available: boolean
   created_at: string
   updated_at: string
@@ -66,6 +84,23 @@ export interface NearbyProvider {
   rating: number
   is_available: boolean
   distance: string
+  geohash?: string | null
+  bayesian_trust?: number
+  completed_jobs?: number
+  estimated_eta_minutes?: number | null
+  road_distance_km?: number | null
+  utility_score?: number | null
+  traffic_factor?: number
+  weather_factor?: number
+  astar_nodes_explored?: number | null
+  dijkstra_nodes_explored?: number | null
+  dispatch_latency_ms?: number | null
+  detected_road_env?: string | null
+  detected_weather?: string | null
+  road_label?: string | null
+  weather_label?: string | null
+  temperature_c?: number | null
+  environment_source?: string | null
 }
 
 export interface BreakdownRequest {
@@ -78,6 +113,13 @@ export interface BreakdownRequest {
   latitude: number
   longitude: number
   status: BreakdownStatus
+  dispatch_score?: number | null
+  dispatch_eta_minutes?: number | null
+  dispatch_trust_score?: number | null
+  dispatch_distance_km?: number | null
+  dispatch_latency_ms?: number | null
+  dispatch_road_env?: string | null
+  dispatch_weather?: string | null
   created_at: string
   customer_name?: string | null
   customer_phone?: string | null
