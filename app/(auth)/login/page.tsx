@@ -13,6 +13,9 @@ export default function LoginPage() {
   const handleSubmit = async (formData: FormData) => {
     setError(null)
     setLoading(true)
+    try {
+      window.sessionStorage.removeItem('rr_header_session_v1')
+    } catch {}
     const res = await login(formData)
     if (res?.error) {
       setError(res.error)

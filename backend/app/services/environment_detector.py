@@ -22,7 +22,7 @@ from datetime import datetime, timezone
 
 _ENV_CACHE: dict[tuple[float, float], tuple[dict, float]] = {}
 _CACHE_TTL_SECONDS = 900  # 15 minutes
-_HTTP_TIMEOUT_SECONDS = 1.6
+_HTTP_TIMEOUT_SECONDS = 0.9
 
 _WMO_FOG_CODES = {45, 48}
 _WMO_RAIN_CODES = {

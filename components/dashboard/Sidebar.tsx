@@ -97,6 +97,11 @@ export function SidebarNavContent({
         <form action={signout}>
           <button
             type="submit"
+            onClick={() => {
+              try {
+                window.sessionStorage.removeItem('rr_header_session_v1')
+              } catch {}
+            }}
             className="flex w-full items-center gap-3 px-3 py-2 rounded-md text-sm font-medium text-red-600 dark:text-red-500 hover:bg-red-50 dark:hover:bg-red-950/30 transition-colors"
           >
             <LogOut className="w-4 h-4" />

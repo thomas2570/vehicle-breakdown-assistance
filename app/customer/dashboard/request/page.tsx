@@ -391,14 +391,33 @@ export default function RequestHelpPage() {
     }
   }, [loadNearby])
 
-  // Refresh nearby mechanics' live GPS positions every 5s while online
+  // Refresh nearby mechanics' live GPS positions every 15s via BFF when tab is visible
   useEffect(() => {
     if (!location || !effectiveOnline) return
-    const timer = setInterval(() => {
-      loadNearby(location.lat, location.lng, roadEnv, weather)
-    }, 5000)
+    const timer = setInterval(async () => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return
+      try {
+        const params = new URLSearchParams({
+          latitude: String(location.lat),
+          longitude: String(location.lng),
+          radius_km: '50',
+          road_env: roadEnv,
+          weather,
+        })
+        const res = await fetch(
+          `/api/backend/api/v1/location/nearby-providers?${params.toString()}`,
+          { cache: 'no-store' },
+        )
+        if (res.ok) {
+          const list = (await res.json()) as NearbyProvider[]
+          setNearbyMechanics(list.map(mapProviderToUi))
+        }
+      } catch {
+        // Ignore silent poll errors
+      }
+    }, 15000)
     return () => clearInterval(timer)
-  }, [location, roadEnv, weather, effectiveOnline, loadNearby])
+  }, [location, roadEnv, weather, effectiveOnline])
 
   const handleMapClick = async (lat: number, lng: number) => {
     setError(null)

@@ -93,6 +93,13 @@ def _resolve_database_config() -> tuple[str | None, bool, str, str | None]:
         )
         return "sqlite:///./roadside_dev.db", True, "public", None
 
+    # Fast path when schema is explicitly configured or Supabase URL is used:
+    # avoids spawning & disposing an extra probe connection on every cold start.
+    if settings.db_schema.strip():
+        return configured_url, False, _validate_schema_name(settings.db_schema), None
+    if "supabase." in configured_url.lower():
+        return configured_url, False, "roadside_api", None
+
     connect_args = {"connect_timeout": 3} if configured_url.startswith("postgresql") else {}
     probe_engine = create_engine(configured_url, connect_args=connect_args)
     try:
@@ -118,10 +125,14 @@ ACTIVE_DATABASE_URL, IS_SQLITE, ACTIVE_DB_SCHEMA, DATABASE_CONFIG_ERROR = (
 )
 
 if ACTIVE_DATABASE_URL:
-    engine_kwargs: dict = {"pool_pre_ping": True}
+    engine_kwargs: dict = {}
     if IS_SQLITE:
+        engine_kwargs["pool_pre_ping"] = True
         engine_kwargs["connect_args"] = {"check_same_thread": False}
     else:
+        # Pool recycle avoids extra per-request SELECT 1 latency to remote Supabase Sydney
+        engine_kwargs["pool_recycle"] = 300
+        engine_kwargs["pool_pre_ping"] = os.getenv("VERCEL") != "1"
         if os.getenv("VERCEL") == "1":
             engine_kwargs["pool_size"] = 2
             engine_kwargs["max_overflow"] = 3
@@ -183,26 +194,55 @@ def ensure_database_ready() -> None:
                         )
                     )
 
+                # Fast-path: if the latest schema column already exists, skip ~14 inspector/DDL checks
                 try:
-                    has_geography = conn.execute(
+                    latest_col_present = conn.execute(
                         text(
-                            "SELECT 1 FROM pg_type t "
-                            "JOIN pg_namespace n ON n.oid = t.typnamespace "
-                            "WHERE t.typname = 'geography' "
-                            "AND n.nspname IN ('public', 'extensions')"
-                        )
+                            "SELECT 1 FROM information_schema.columns "
+                            "WHERE table_schema = :s "
+                            "AND table_name = 'breakdown_requests' "
+                            "AND column_name = 'privacy_anonymized_at' "
+                            "LIMIT 1"
+                        ),
+                        {"s": ACTIVE_DB_SCHEMA},
                     ).scalar()
-                    if not has_geography:
-                        conn.execute(text("CREATE EXTENSION IF NOT EXISTS postgis"))
-                except Exception as exc:
-                    logger.warning("Skipping CREATE EXTENSION postgis check: %s", exc)
+                    if latest_col_present:
+                        if not (settings.admin_email or "").strip():
+                            _DB_INITIALIZED = True
+                            return
+                        conn_fast = True
+                    else:
+                        conn_fast = False
+                except Exception:
+                    conn_fast = False
 
-            Base.metadata.create_all(bind=conn)
+                if conn_fast:
+                    # Schema already initialized; only verify optional bootstrap admin below
+                    pass
+                else:
+                    try:
+                        has_geography = conn.execute(
+                            text(
+                                "SELECT 1 FROM pg_type t "
+                                "JOIN pg_namespace n ON n.oid = t.typnamespace "
+                                "WHERE t.typname = 'geography' "
+                                "AND n.nspname IN ('public', 'extensions')"
+                            )
+                        ).scalar()
+                        if not has_geography:
+                            conn.execute(text("CREATE EXTENSION IF NOT EXISTS postgis"))
+                    except Exception as exc:
+                        logger.warning("Skipping CREATE EXTENSION postgis check: %s", exc)
+            else:
+                conn_fast = False
 
-            inspector = inspect(conn)
+            if not conn_fast:
+                Base.metadata.create_all(bind=conn)
+
+            inspector = inspect(conn) if not conn_fast else None
             schema_arg = None if IS_SQLITE else ACTIVE_DB_SCHEMA
 
-            if inspector.has_table("users", schema=schema_arg):
+            if inspector is not None and inspector.has_table("users", schema=schema_arg):
                 user_cols = {
                     col["name"]
                     for col in inspector.get_columns("users", schema=schema_arg)
@@ -213,7 +253,7 @@ def ensure_database_ready() -> None:
                             "ALTER TABLE users ADD COLUMN role VARCHAR(20) NOT NULL DEFAULT 'customer'"
                         )
                     )
-                    if inspector.has_table("providers", schema=schema_arg):
+                    if inspector is not None and inspector.has_table("providers", schema=schema_arg):
                         conn.execute(
                             text(
                                 "UPDATE users SET role = 'mechanic' "
@@ -221,7 +261,7 @@ def ensure_database_ready() -> None:
                             )
                         )
 
-            if inspector.has_table("providers", schema=schema_arg):
+            if inspector is not None and inspector.has_table("providers", schema=schema_arg):
                 provider_cols = {
                     col["name"]
                     for col in inspector.get_columns("providers", schema=schema_arg)
@@ -251,7 +291,7 @@ def ensure_database_ready() -> None:
                         text("ALTER TABLE providers ADD COLUMN last_trust_decay_at TIMESTAMP NULL")
                     )
 
-            if inspector.has_table("breakdown_requests", schema=schema_arg):
+            if inspector is not None and inspector.has_table("breakdown_requests", schema=schema_arg):
                 breakdown_cols = {
                     col["name"]
                     for col in inspector.get_columns("breakdown_requests", schema=schema_arg)

@@ -25,6 +25,9 @@ import {
 import { signout } from '@/features/auth/actions'
 import type { BackendUser, UserRole } from '@/lib/api/types'
 
+const HEADER_SESSION_CACHE_KEY = 'rr_header_session_v1'
+const HEADER_SESSION_TTL_MS = 45_000
+
 const navLinks = [
   { href: '/features', label: 'Features' },
   { href: '/#how-it-works', label: 'How it Works' },
@@ -49,15 +52,50 @@ export function Header() {
 
   useEffect(() => {
     let active = true
+    try {
+      const cachedRaw = window.sessionStorage.getItem(HEADER_SESSION_CACHE_KEY)
+      if (cachedRaw) {
+        const parsed = JSON.parse(cachedRaw) as {
+          ts: number
+          user: BackendUser | null
+          role: UserRole | null
+        }
+        if (Date.now() - parsed.ts < HEADER_SESSION_TTL_MS) {
+          Promise.resolve().then(() => {
+            if (!active) return
+            setSessionState({
+              loaded: true,
+              user: parsed.user ?? null,
+              role: parsed.role ?? null,
+            })
+          })
+          return () => {
+            active = false
+          }
+        }
+      }
+    } catch {
+      // Ignore storage restrictions
+    }
+
     fetch('/api/auth/session', { cache: 'no-store' })
       .then((res) => (res.ok ? res.json() : { user: null, role: null }))
       .then((data) => {
         if (!active) return
-        setSessionState({
+        const next = {
           loaded: true,
           user: data.user ?? null,
           role: data.role ?? null,
-        })
+        }
+        setSessionState(next)
+        try {
+          window.sessionStorage.setItem(
+            HEADER_SESSION_CACHE_KEY,
+            JSON.stringify({ ts: Date.now(), user: next.user, role: next.role }),
+          )
+        } catch {
+          // Ignore storage quota
+        }
       })
       .catch(() => {
         if (!active) return
@@ -174,6 +212,9 @@ export function Header() {
                   disabled={isPending}
                   onClick={() =>
                     startTransition(async () => {
+                      try {
+                        window.sessionStorage.removeItem(HEADER_SESSION_CACHE_KEY)
+                      } catch {}
                       await signout()
                     })
                   }

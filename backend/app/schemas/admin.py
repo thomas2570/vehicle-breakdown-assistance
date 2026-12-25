@@ -88,3 +88,30 @@ class AdminUserRoleUpdate(BaseModel):
 class AdminDisputeResolutionRequest(BaseModel):
     resolution: Literal["RELEASE_TO_MECHANIC", "REFUND_CUSTOMER"]
     admin_notes: str | None = Field(default=None, max_length=250)
+
+
+class AdminRecentActivityItem(BaseModel):
+    id: int
+    problem_type: str
+    status: str
+    customer_name: str | None = None
+    provider_name: str | None = None
+    vehicle_registration: str | None = None
+    quoted_amount: float | None = None
+    payment_status: str = "NONE"
+    created_at: datetime
+
+
+class AdminOverviewResponse(BaseModel):
+    total_users: int
+    customers_count: int
+    mechanics_count: int
+    admins_count: int
+    total_providers: int
+    online_providers: int
+    avg_fleet_rating: float | None = None
+    active_jobs_count: int
+    completed_jobs_count: int
+    offline_synced_count: int
+    disputed_count: int
+    recent_requests: list[AdminRecentActivityItem]

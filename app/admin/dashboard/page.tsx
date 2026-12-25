@@ -1,7 +1,7 @@
 import { redirect } from 'next/navigation'
 import { getSession } from '@/lib/api/session'
 import { backendFetch } from '@/lib/api/backend'
-import type { BackendUser, BreakdownRequest, Provider } from '@/lib/api/types'
+import type { AdminOverviewResponse } from '@/lib/api/types'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import {
   Users,
@@ -20,44 +20,24 @@ export default async function AdminDashboard() {
   if (!session) redirect('/login')
   if (session.role !== 'admin') redirect(`/${session.role}/dashboard`)
 
-  const [{ data: users }, { data: providers }, { data: breakdowns }] = await Promise.all([
-    backendFetch<BackendUser[]>('/api/v1/auth/users', { token: session.token }),
-    backendFetch<Provider[]>('/api/v1/providers', { token: session.token }),
-    backendFetch<BreakdownRequest[]>('/api/v1/breakdowns/all', { token: session.token }),
-  ])
+  const { data: overview } = await backendFetch<AdminOverviewResponse>(
+    '/api/v1/admin/overview',
+    { token: session.token }
+  )
 
-  const allUsers = users || []
-  const allProviders = providers || []
-  const allBreakdowns = breakdowns || []
-
-  const usersCount = allUsers.length
-  const customersCount = allUsers.filter(
-    (u) => (u.role || 'customer').toLowerCase() === 'customer'
-  ).length
-  const mechanicsCount = allUsers.filter(
-    (u) => (u.role || '').toLowerCase() === 'mechanic'
-  ).length
-  const adminsCount = allUsers.filter(
-    (u) => (u.role || '').toLowerCase() === 'admin'
-  ).length
-
-  const providersCount = allProviders.length
-  const onlineProvidersCount = allProviders.filter((p) => p.is_available).length
-  const ratedProviders = allProviders.filter((p) => (p.rating || 0) > 0)
+  const usersCount = overview?.total_users ?? 0
+  const customersCount = overview?.customers_count ?? 0
+  const mechanicsCount = overview?.mechanics_count ?? 0
+  const adminsCount = overview?.admins_count ?? 0
+  const providersCount = overview?.total_providers ?? 0
+  const onlineProvidersCount = overview?.online_providers ?? 0
   const avgFleetRating =
-    ratedProviders.length > 0
-      ? (ratedProviders.reduce((s, p) => s + p.rating, 0) / ratedProviders.length).toFixed(1)
-      : null
-
-  const activeJobsCount = allBreakdowns.filter((b) =>
-    ['PENDING', 'SEARCHING', 'PROVIDER_ASSIGNED', 'PROVIDER_EN_ROUTE', 'ARRIVED', 'IN_PROGRESS'].includes(
-      b.status
-    )
-  ).length
-  const completedJobsCount = allBreakdowns.filter((b) => b.status === 'COMPLETED').length
-  const offlineSyncedCount = allBreakdowns.filter((b) => Boolean(b.client_outbox_id)).length
-  const disputedCount = allBreakdowns.filter((b) => b.payment_status === 'DISPUTED').length
-  const recentRequests = allBreakdowns.slice(0, 6)
+    overview?.avg_fleet_rating != null ? overview.avg_fleet_rating.toFixed(1) : null
+  const activeJobsCount = overview?.active_jobs_count ?? 0
+  const completedJobsCount = overview?.completed_jobs_count ?? 0
+  const offlineSyncedCount = overview?.offline_synced_count ?? 0
+  const disputedCount = overview?.disputed_count ?? 0
+  const recentRequests = overview?.recent_requests ?? []
 
   return (
     <div className="space-y-8">

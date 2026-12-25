@@ -28,7 +28,10 @@ settings = get_settings()
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
-    ensure_database_ready()
+    # Skip slow DDL/bootstrap checks on Vercel production cold starts once schema
+    # is provisioned; /health/database still ensures readiness on demand.
+    if IS_SQLITE or os.getenv("VERCEL") != "1" or os.getenv("AUTO_INIT_DB") == "1":
+        ensure_database_ready()
     yield
 
 

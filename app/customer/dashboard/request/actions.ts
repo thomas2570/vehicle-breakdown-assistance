@@ -120,20 +120,36 @@ export async function getNearbyMechanics(
     nearbyParams.set('service_type', options.serviceType)
   }
 
-  const [{ data: envData }, { data, error }] = await Promise.all([
-    backendFetch<EnvironmentContextInfo>(
+  const { data, error } = await backendFetch<NearbyProvider[]>(
+    `/api/v1/location/nearby-providers?${nearbyParams.toString()}`
+  )
+
+  let envData: EnvironmentContextInfo | null = null
+  if (data && data.length > 0 && data[0].detected_road_env && data[0].detected_weather) {
+    const first = data[0]
+    envData = {
+      road_env: first.detected_road_env as 'urban' | 'motorway' | 'remote',
+      weather: first.detected_weather as 'clear' | 'rain' | 'fog',
+      road_label: first.road_label ?? first.detected_road_env ?? 'Road',
+      weather_label: first.weather_label ?? first.detected_weather ?? 'Clear',
+      temperature_c: first.temperature_c ?? null,
+      visibility_m: null,
+      traffic_factor: first.traffic_factor ?? 1.0,
+      weather_factor: first.weather_factor ?? 1.0,
+      source: first.environment_source ?? 'cache',
+    }
+  } else {
+    const { data: fallbackEnv } = await backendFetch<EnvironmentContextInfo>(
       `/api/v1/location/environment?${envParams.toString()}`
-    ),
-    backendFetch<NearbyProvider[]>(
-      `/api/v1/location/nearby-providers?${nearbyParams.toString()}`
-    ),
-  ])
+    )
+    envData = fallbackEnv ?? null
+  }
 
   if (error || !data) {
     return {
       error: error || 'Could not fetch mechanics',
       mechanics: [],
-      environment: envData ?? null,
+      environment: envData,
     }
   }
 

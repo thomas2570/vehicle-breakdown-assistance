@@ -42,6 +42,9 @@ export function RegisterForm({
   const handleSignup = async (formData: FormData) => {
     setError(null)
     setLoading(true)
+    try {
+      window.sessionStorage.removeItem('rr_header_session_v1')
+    } catch {}
     formData.append('role', role)
     if (coords) {
       formData.append('latitude', String(coords.lat))

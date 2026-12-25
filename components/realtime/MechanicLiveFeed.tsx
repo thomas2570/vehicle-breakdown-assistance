@@ -40,6 +40,7 @@ export function MechanicLiveFeed({
     if (!currentProviderId) return
 
     const interval = setInterval(async () => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return
       try {
         const res = await fetch(
           `/api/backend/api/v1/breakdowns/provider/${currentProviderId}`,

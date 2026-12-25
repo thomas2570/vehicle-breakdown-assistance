@@ -246,3 +246,30 @@ export interface PrivacyCleanupResponse {
   anonymized_at: string
   policy_note: string
 }
+
+export interface AdminRecentActivityItem {
+  id: number
+  problem_type: string
+  status: string
+  customer_name?: string | null
+  provider_name?: string | null
+  vehicle_registration?: string | null
+  quoted_amount?: number | null
+  payment_status: string
+  created_at: string
+}
+
+export interface AdminOverviewResponse {
+  total_users: number
+  customers_count: number
+  mechanics_count: number
+  admins_count: number
+  total_providers: number
+  online_providers: number
+  avg_fleet_rating?: number | null
+  active_jobs_count: number
+  completed_jobs_count: number
+  offline_synced_count: number
+  disputed_count: number
+  recent_requests: AdminRecentActivityItem[]
+}
