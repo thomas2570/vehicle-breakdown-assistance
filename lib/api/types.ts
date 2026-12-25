@@ -136,6 +136,7 @@ export interface BreakdownRequest {
   dispute_reason?: string | null
   customer_rating?: number | null
   customer_review?: string | null
+  client_outbox_id?: string | null
   created_at: string
   customer_name?: string | null
   customer_phone?: string | null
@@ -147,4 +148,22 @@ export interface BreakdownRequest {
   provider_latitude?: number | null
   provider_longitude?: number | null
   provider_updated_at?: string | null
+}
+
+export interface OfflineOutboxItem {
+  clientOutboxId: string
+  vehicleId: number
+  vehicleLabel: string
+  registrationNumber?: string
+  problemType: string
+  description?: string
+  latitude: number
+  longitude: number
+  targetProviderId?: number | null
+  targetProviderName?: string | null
+  roadEnv: RoadEnvironment
+  weather: WeatherCondition
+  clientCreatedAt: string
+  checksumSha256: string
+  lastError?: string | null
 }

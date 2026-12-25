@@ -1,6 +1,7 @@
 'use client'
 
-import { useState, useEffect, useCallback, useMemo } from 'react'
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react'
+import { toast } from 'sonner'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
@@ -27,14 +28,30 @@ import {
   CloudRain,
   CloudFog,
   SlidersHorizontal,
+  WifiOff,
+  Copy,
+  MessageSquare,
 } from 'lucide-react'
 import DynamicMap, { type MapMarker } from '@/components/realtime/DynamicMap'
 import type {
   EnvironmentContextInfo,
+  NearbyProvider,
+  OfflineOutboxItem,
   RoadEnvironment,
   Vehicle,
   WeatherCondition,
 } from '@/lib/api/types'
+import {
+  OFFLINE_SIM_EVENT,
+  buildOfflineSmsCommand,
+  cacheRegionalMechanics,
+  cacheVehicles,
+  enqueueOutboxRequest,
+  getCachedMechanicsRanked,
+  getCachedVehicles,
+  getSimulateOffline,
+  setSimulateOffline,
+} from '@/lib/offline/deadzone-store'
 
 interface NearbyMechanicItem {
   id: string
@@ -73,6 +90,30 @@ const problems = [
 
 const DEFAULT_COORDS = { lat: 28.6139, lng: 77.209 }
 
+function mapProviderToUi(p: NearbyProvider): NearbyMechanicItem {
+  return {
+    id: String(p.id),
+    shop_name: p.business_name,
+    contact_name: p.contact_name,
+    service_type: p.service_type,
+    rating: p.rating,
+    distance: Number.parseFloat(p.distance) || 0,
+    distanceLabel: p.distance,
+    current_lat: p.latitude,
+    current_lng: p.longitude,
+    phone: p.phone,
+    geohash: p.geohash ?? null,
+    bayesian_trust: p.bayesian_trust,
+    completed_jobs: p.completed_jobs,
+    estimated_eta_minutes: p.estimated_eta_minutes,
+    road_distance_km: p.road_distance_km,
+    utility_score: p.utility_score,
+    traffic_factor: p.traffic_factor,
+    weather_factor: p.weather_factor,
+    dispatch_latency_ms: p.dispatch_latency_ms,
+  }
+}
+
 export default function RequestHelpPage() {
   const [vehicles, setVehicles] = useState<Vehicle[]>([])
   const [selectedVehicleId, setSelectedVehicleId] = useState<string>('')
@@ -89,6 +130,79 @@ export default function RequestHelpPage() {
   const [roadEnv, setRoadEnv] = useState<RoadEnvironment>('auto')
   const [weather, setWeather] = useState<WeatherCondition>('auto')
   const [showDemoOverrides, setShowDemoOverrides] = useState(false)
+  const [browserOnline, setBrowserOnline] = useState(true)
+  const [simOffline, setSimOffline] = useState(false)
+  const [offlineCacheInfo, setOfflineCacheInfo] = useState<{
+    ageHours: number
+    isStaleOver24h: boolean
+    count: number
+  } | null>(null)
+  const [queuedOfflineItem, setQueuedOfflineItem] = useState<OfflineOutboxItem | null>(null)
+  const lastRegionalCacheRef = useRef<{ lat: number; lng: number; ts: number } | null>(null)
+  const locationRef = useRef<{ lat: number; lng: number } | null>(null)
+
+  const effectiveOnline = browserOnline && !simOffline
+
+  const maybeWarmRegionalCache = useCallback(
+    async (
+      lat: number,
+      lng: number,
+      rEnv: RoadEnvironment,
+      wCond: WeatherCondition,
+      envSnapshot: EnvironmentContextInfo | null,
+    ) => {
+      const prev = lastRegionalCacheRef.current
+      const now = Date.now()
+      if (
+        prev &&
+        now - prev.ts < 60_000 &&
+        Math.abs(lat - prev.lat) < 0.02 &&
+        Math.abs(lng - prev.lng) < 0.02
+      ) {
+        return
+      }
+      lastRegionalCacheRef.current = { lat, lng, ts: now }
+      try {
+        const params = new URLSearchParams({
+          latitude: String(lat),
+          longitude: String(lng),
+          radius_km: '100',
+          road_env: rEnv,
+          weather: wCond,
+        })
+        const res = await fetch(
+          `/api/backend/api/v1/location/nearby-providers?${params.toString()}`,
+          { cache: 'no-store' },
+        )
+        if (res.ok) {
+          const regionalList = (await res.json()) as NearbyProvider[]
+          await cacheRegionalMechanics(regionalList, lat, lng, envSnapshot)
+        }
+      } catch {
+        // Silent background pre-warm
+      }
+    },
+    [],
+  )
+
+  const loadOfflineFallback = useCallback(async (lat: number, lng: number) => {
+    const ranked = await getCachedMechanicsRanked(lat, lng)
+    if (ranked) {
+      setNearbyMechanics(ranked.mechanics.map(mapProviderToUi))
+      setOfflineCacheInfo({
+        ageHours: ranked.ageHours,
+        isStaleOver24h: ranked.isStaleOver24h,
+        count: ranked.mechanics.length,
+      })
+      if (ranked.environment) {
+        setEnvInfo(ranked.environment)
+      }
+    } else {
+      setNearbyMechanics([])
+      setOfflineCacheInfo({ ageHours: 0, isStaleOver24h: false, count: 0 })
+    }
+    setMapLoading(false)
+  }, [])
 
   const loadNearby = useCallback(
     async (
@@ -98,15 +212,50 @@ export default function RequestHelpPage() {
       weatherOverride?: WeatherCondition
     ) => {
       setMapLoading(true)
-      const { mechanics, environment } = await getNearbyMechanics(lat, lng, {
-        roadEnv: envOverride ?? roadEnv,
-        weather: weatherOverride ?? weather,
-      })
-      setNearbyMechanics((mechanics || []) as NearbyMechanicItem[])
-      if (environment) setEnvInfo(environment)
-      setMapLoading(false)
+      const activeEnv = envOverride ?? roadEnv
+      const activeWeather = weatherOverride ?? weather
+      const isOnlineNow =
+        (typeof navigator === 'undefined' || navigator.onLine) &&
+        !getSimulateOffline()
+
+      if (!isOnlineNow) {
+        await loadOfflineFallback(lat, lng)
+        return
+      }
+
+      try {
+        const { mechanics, environment, error: fetchErr } = await getNearbyMechanics(
+          lat,
+          lng,
+          {
+            roadEnv: activeEnv,
+            weather: activeWeather,
+          },
+        )
+        if (
+          fetchErr &&
+          typeof navigator !== 'undefined' &&
+          !navigator.onLine
+        ) {
+          await loadOfflineFallback(lat, lng)
+          return
+        }
+        setNearbyMechanics((mechanics || []) as NearbyMechanicItem[])
+        if (environment) setEnvInfo(environment)
+        setOfflineCacheInfo(null)
+        setMapLoading(false)
+        maybeWarmRegionalCache(
+          lat,
+          lng,
+          activeEnv,
+          activeWeather,
+          environment ?? null,
+        )
+      } catch {
+        await loadOfflineFallback(lat, lng)
+      }
     },
-    [roadEnv, weather]
+    [roadEnv, weather, loadOfflineFallback, maybeWarmRegionalCache]
   )
 
   const acquireGps = useCallback(
@@ -153,18 +302,60 @@ export default function RequestHelpPage() {
   )
 
   useEffect(() => {
+    locationRef.current = location
+  }, [location])
+
+  useEffect(() => {
+    const syncConnectivity = () => {
+      setBrowserOnline(typeof navigator !== 'undefined' ? navigator.onLine : true)
+      setSimOffline(getSimulateOffline())
+    }
+    const handleConnectivityChanged = () => {
+      syncConnectivity()
+      if (locationRef.current) {
+        loadNearby(locationRef.current.lat, locationRef.current.lng)
+      }
+    }
+    Promise.resolve().then(syncConnectivity)
+    window.addEventListener('online', handleConnectivityChanged)
+    window.addEventListener('offline', handleConnectivityChanged)
+    window.addEventListener(OFFLINE_SIM_EVENT, handleConnectivityChanged)
+    return () => {
+      window.removeEventListener('online', handleConnectivityChanged)
+      window.removeEventListener('offline', handleConnectivityChanged)
+      window.removeEventListener(OFFLINE_SIM_EVENT, handleConnectivityChanged)
+    }
+  }, [loadNearby])
+
+  useEffect(() => {
     const fetchVehicles = async () => {
-      try {
-        const res = await fetch('/api/backend/api/v1/vehicles', { cache: 'no-store' })
-        if (res.ok) {
-          const data: Vehicle[] = await res.json()
-          setVehicles(data)
-          if (data.length === 1) {
-            setSelectedVehicleId(String(data[0].id))
+      const onlineNow =
+        (typeof navigator === 'undefined' || navigator.onLine) &&
+        !getSimulateOffline()
+      if (onlineNow) {
+        try {
+          const res = await fetch('/api/backend/api/v1/vehicles', {
+            cache: 'no-store',
+          })
+          if (res.ok) {
+            const data: Vehicle[] = await res.json()
+            setVehicles(data)
+            if (data.length === 1) {
+              setSelectedVehicleId(String(data[0].id))
+            }
+            await cacheVehicles(data)
+            return
           }
+        } catch {
+          // Fall back to cached vehicles
         }
-      } catch {
-        // Ignore silent fetch error
+      }
+      const cached = await getCachedVehicles()
+      if (cached?.vehicles?.length) {
+        setVehicles(cached.vehicles)
+        if (cached.vehicles.length === 1) {
+          setSelectedVehicleId(String(cached.vehicles[0].id))
+        }
       }
     }
     fetchVehicles()
@@ -177,13 +368,7 @@ export default function RequestHelpPage() {
       if (!active) return
       setLocation(DEFAULT_COORDS)
       setLocationSource('fallback')
-      getNearbyMechanics(DEFAULT_COORDS.lat, DEFAULT_COORDS.lng).then(
-        ({ mechanics, environment }) => {
-          if (!active) return
-          setNearbyMechanics((mechanics || []) as NearbyMechanicItem[])
-          if (environment) setEnvInfo(environment)
-        }
-      )
+      loadNearby(DEFAULT_COORDS.lat, DEFAULT_COORDS.lng)
       if ('geolocation' in navigator) {
         navigator.geolocation.getCurrentPosition(
           async (position) => {
@@ -194,13 +379,7 @@ export default function RequestHelpPage() {
             }
             setLocation(coords)
             setLocationSource('gps')
-            const { mechanics, environment } = await getNearbyMechanics(
-              coords.lat,
-              coords.lng
-            )
-            if (!active) return
-            setNearbyMechanics((mechanics || []) as NearbyMechanicItem[])
-            if (environment) setEnvInfo(environment)
+            await loadNearby(coords.lat, coords.lng)
           },
           () => {},
           { enableHighAccuracy: false, maximumAge: 60000, timeout: 6000 }
@@ -210,21 +389,16 @@ export default function RequestHelpPage() {
     return () => {
       active = false
     }
-  }, [])
+  }, [loadNearby])
 
-  // Refresh nearby mechanics' live GPS positions every 5s
+  // Refresh nearby mechanics' live GPS positions every 5s while online
   useEffect(() => {
-    if (!location) return
+    if (!location || !effectiveOnline) return
     const timer = setInterval(() => {
-      getNearbyMechanics(location.lat, location.lng, { roadEnv, weather }).then(
-        ({ mechanics, environment }) => {
-          if (mechanics) setNearbyMechanics(mechanics as NearbyMechanicItem[])
-          if (environment) setEnvInfo(environment)
-        }
-      )
+      loadNearby(location.lat, location.lng, roadEnv, weather)
     }, 5000)
     return () => clearInterval(timer)
-  }, [location, roadEnv, weather])
+  }, [location, roadEnv, weather, effectiveOnline, loadNearby])
 
   const handleMapClick = async (lat: number, lng: number) => {
     setError(null)
@@ -235,6 +409,7 @@ export default function RequestHelpPage() {
 
   const handleSubmit = async (formData: FormData) => {
     setError(null)
+    setQueuedOfflineItem(null)
 
     if (!selectedVehicleId) {
       setError('Please select a vehicle first.')
@@ -252,6 +427,8 @@ export default function RequestHelpPage() {
 
     const effectiveRoad = roadEnv === 'auto' ? (envInfo?.road_env ?? 'auto') : roadEnv
     const effectiveWeather = weather === 'auto' ? (envInfo?.weather ?? 'auto') : weather
+    const descriptionText = String(formData.get('description') || '')
+    const pickedVehicle = vehicles.find((v) => String(v.id) === selectedVehicleId)
 
     setSubmitting(true)
     formData.set('vehicle_id', selectedVehicleId)
@@ -264,10 +441,55 @@ export default function RequestHelpPage() {
       formData.set('target_mechanic_id', selectedMechanic.id)
     }
 
-    const res = await submitBreakdownRequest(formData)
-    if (res?.error) {
-      setError(res.error)
+    const saveToOutbox = async () => {
+      const item = await enqueueOutboxRequest({
+        vehicleId: Number(selectedVehicleId),
+        vehicleLabel: pickedVehicle
+          ? `${pickedVehicle.make} ${pickedVehicle.model} (${pickedVehicle.registration_number})`
+          : `Vehicle #${selectedVehicleId}`,
+        registrationNumber: pickedVehicle?.registration_number,
+        problemType,
+        description: descriptionText,
+        latitude: activeLocation.lat,
+        longitude: activeLocation.lng,
+        targetProviderId: selectedMechanic ? Number(selectedMechanic.id) : null,
+        targetProviderName: selectedMechanic?.shop_name ?? null,
+        roadEnv: effectiveRoad,
+        weather: effectiveWeather,
+      })
+      setQueuedOfflineItem(item)
       setSubmitting(false)
+      toast.success('Saved offline — will auto-dispatch when signal returns.')
+    }
+
+    const isOfflineNow =
+      (typeof navigator !== 'undefined' && !navigator.onLine) ||
+      getSimulateOffline()
+    if (isOfflineNow) {
+      await saveToOutbox()
+      return
+    }
+
+    try {
+      const res = await submitBreakdownRequest(formData)
+      if (res?.error) {
+        if (
+          res.error.toLowerCase().includes('fetch failed') &&
+          typeof navigator !== 'undefined' &&
+          !navigator.onLine
+        ) {
+          await saveToOutbox()
+          return
+        }
+        setError(res.error)
+        setSubmitting(false)
+      }
+    } catch (err) {
+      const digest = (err as { digest?: string })?.digest
+      if (typeof digest === 'string' && digest.startsWith('NEXT_REDIRECT')) {
+        throw err
+      }
+      await saveToOutbox()
     }
   }
 
@@ -340,13 +562,22 @@ export default function RequestHelpPage() {
             <div>
               <CardTitle className="flex items-center gap-2">
                 Live Mechanic Map
-                <span className="relative flex h-2.5 w-2.5">
-                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-green-400 opacity-75"></span>
-                  <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-green-500"></span>
-                </span>
+                {effectiveOnline ? (
+                  <span className="relative flex h-2.5 w-2.5">
+                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-green-400 opacity-75"></span>
+                    <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-green-500"></span>
+                  </span>
+                ) : (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-medium text-amber-800">
+                    <WifiOff className="h-3 w-3" />
+                    Offline
+                  </span>
+                )}
               </CardTitle>
               <CardDescription>
-                {nearbyMechanics.length} online mechanic{nearbyMechanics.length === 1 ? '' : 's'} within 50 km • Click map to change your location
+                {effectiveOnline
+                  ? `${nearbyMechanics.length} online mechanic${nearbyMechanics.length === 1 ? '' : 's'} within 50 km • Click map to change your location`
+                  : `${nearbyMechanics.length} saved mechanic${nearbyMechanics.length === 1 ? '' : 's'} within 100 km • Offline cache`}
               </CardDescription>
             </div>
             {location && (
@@ -440,9 +671,57 @@ export default function RequestHelpPage() {
                       {w}
                     </button>
                   ))}
+                  <span className="font-medium text-muted-foreground ml-1">Signal:</span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSimulateOffline(false)
+                      setSimOffline(false)
+                      if (location) loadNearby(location.lat, location.lng, roadEnv, weather)
+                    }}
+                    className={`px-2 py-0.5 rounded-md transition-colors ${
+                      !simOffline
+                        ? 'bg-emerald-600 text-white font-medium'
+                        : 'bg-background border hover:bg-zinc-100 dark:hover:bg-zinc-800'
+                    }`}
+                  >
+                    Online
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSimulateOffline(true)
+                      setSimOffline(true)
+                      if (location) loadOfflineFallback(location.lat, location.lng)
+                    }}
+                    className={`px-2 py-0.5 rounded-md transition-colors ${
+                      simOffline
+                        ? 'bg-amber-600 text-white font-medium'
+                        : 'bg-background border hover:bg-zinc-100 dark:hover:bg-zinc-800'
+                    }`}
+                  >
+                    Offline Dead-Zone
+                  </button>
                 </div>
               )}
             </div>
+
+            {!effectiveOnline && offlineCacheInfo && (
+              <div
+                className={`rounded-xl border px-3 py-2 text-xs flex items-start gap-2 ${
+                  offlineCacheInfo.isStaleOver24h
+                    ? 'bg-red-50 border-red-200 text-red-900'
+                    : 'bg-amber-50 border-amber-200 text-amber-900'
+                }`}
+              >
+                <WifiOff className="w-4 h-4 shrink-0 mt-0.5" />
+                <span>
+                  {offlineCacheInfo.isStaleOver24h
+                    ? `Saved mechanic locations are ${offlineCacheInfo.ageHours} hours old (over 24 hours) — availability is unconfirmed until signal returns. You can call a mechanic directly or save your request for auto-dispatch.`
+                    : `Using locally saved mechanics from ${offlineCacheInfo.ageHours < 0.1 ? 'just now' : `${offlineCacheInfo.ageHours}h ago`}. You can still save an emergency request below or call any mechanic directly.`}
+                </span>
+              </div>
+            )}
 
             {/* Nearby Mechanics List below the Map */}
             <div className="space-y-2">
@@ -527,7 +806,9 @@ export default function RequestHelpPage() {
                 </div>
               ) : (
                 <div className="p-4 text-center text-sm text-muted-foreground border border-dashed rounded-xl">
-                  No online mechanics found within 50 km yet. Submit a request and we will keep searching!
+                  {effectiveOnline
+                    ? 'No online mechanics found within 50 km yet. Submit a request and we will keep searching!'
+                    : 'No locally saved mechanics cached for this region yet. Your emergency request will still be saved and auto-dispatched when signal returns.'}
                 </div>
               )}
             </div>
@@ -547,7 +828,55 @@ export default function RequestHelpPage() {
               </div>
             )}
 
-            <form action={handleSubmit} className="space-y-5">
+            {queuedOfflineItem && (
+              <div className="mb-4 rounded-xl border border-amber-200 bg-amber-50 p-3.5 text-xs text-amber-950 space-y-2">
+                <div className="flex items-center gap-2 font-semibold text-sm">
+                  <MessageSquare className="w-4 h-4 text-amber-700 shrink-0" />
+                  Saved Offline for Auto-Dispatch
+                </div>
+                <p className="opacity-90">
+                  Your breakdown request for {queuedOfflineItem.vehicleLabel} has been saved securely on this device and will dispatch automatically as soon as mobile internet returns.
+                </p>
+                <div className="flex flex-wrap items-center gap-2 pt-1">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    className="h-8 bg-white border-amber-300 text-amber-900 hover:bg-amber-100"
+                    onClick={async () => {
+                      const sms = buildOfflineSmsCommand(queuedOfflineItem)
+                      try {
+                        await navigator.clipboard.writeText(sms)
+                        toast.success('Offline SMS command copied!')
+                      } catch {
+                        toast.info(sms)
+                      }
+                    }}
+                  >
+                    <Copy className="w-3.5 h-3.5 mr-1.5" />
+                    Copy Offline SMS Command
+                  </Button>
+                  {selectedMechanic?.phone && (
+                    <a
+                      href={`tel:${selectedMechanic.phone}`}
+                      className="inline-flex items-center gap-1.5 h-8 px-3 rounded-md bg-emerald-600 text-white font-medium hover:bg-emerald-700"
+                    >
+                      <Phone className="w-3.5 h-3.5" />
+                      Call {selectedMechanic.shop_name}
+                    </a>
+                  )}
+                </div>
+              </div>
+            )}
+
+            <form
+              id="breakdown-request-form"
+              onSubmit={(e) => {
+                e.preventDefault()
+                void handleSubmit(new FormData(e.currentTarget))
+              }}
+              className="space-y-5"
+            >
               <div className="space-y-2">
                 <Label htmlFor="vehicle_id">Select Vehicle</Label>
                 <Select
@@ -643,10 +972,16 @@ export default function RequestHelpPage() {
               >
                 <span className="line-clamp-2 whitespace-normal break-words px-2">
                   {submitting
-                    ? 'Dispatching Mechanic...'
-                    : selectedMechanic
-                      ? `Request ${selectedMechanic.shop_name}`
-                      : 'Find Nearest Mechanic & Dispatch'}
+                    ? effectiveOnline
+                      ? 'Dispatching Mechanic...'
+                      : 'Saving Offline Request...'
+                    : effectiveOnline
+                      ? selectedMechanic
+                        ? `Request ${selectedMechanic.shop_name}`
+                        : 'Find Nearest Mechanic & Dispatch'
+                      : selectedMechanic
+                        ? `Save Offline Request for ${selectedMechanic.shop_name}`
+                        : 'Save Emergency Request Offline'}
                 </span>
               </Button>
             </form>

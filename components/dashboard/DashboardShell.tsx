@@ -2,6 +2,7 @@ import { redirect } from 'next/navigation'
 import { getCurrentProvider, getSession } from '@/lib/api/session'
 import { Sidebar } from '@/components/dashboard/Sidebar'
 import { DashboardHeader } from '@/components/dashboard/Header'
+import { OfflineSyncBanner } from '@/components/offline/OfflineSyncBanner'
 import type { UserRole } from '@/lib/api/types'
 
 export async function DashboardShell({
@@ -33,7 +34,10 @@ export async function DashboardShell({
           role={role}
           providerId={provider?.id ?? session.providerId}
         />
-        <main className="flex-1 overflow-y-auto p-6 lg:p-8">{children}</main>
+        <main className="flex-1 overflow-y-auto p-6 lg:p-8">
+          {role === 'customer' && <OfflineSyncBanner />}
+          {children}
+        </main>
       </div>
     </div>
   )
