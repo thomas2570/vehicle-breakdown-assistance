@@ -3,6 +3,10 @@ import { NextResponse, type NextRequest } from 'next/server'
 const TOKEN_COOKIE = 'rr_token'
 const ROLE_COOKIE = 'rr_role'
 
+function matchesPortalPrefix(pathname: string, portal: 'customer' | 'mechanic' | 'admin'): boolean {
+  return pathname === `/${portal}` || pathname.startsWith(`/${portal}/`)
+}
+
 export function proxy(request: NextRequest) {
   const token = request.cookies.get(TOKEN_COOKIE)?.value
   const rawRole = request.cookies.get(ROLE_COOKIE)?.value
@@ -21,9 +25,9 @@ export function proxy(request: NextRequest) {
     pathname.startsWith('/reset-password')
 
   const isProtectedDashboard =
-    pathname.startsWith('/customer') ||
-    pathname.startsWith('/mechanic') ||
-    pathname.startsWith('/admin')
+    matchesPortalPrefix(pathname, 'customer') ||
+    matchesPortalPrefix(pathname, 'mechanic') ||
+    matchesPortalPrefix(pathname, 'admin')
 
   if (!token && isProtectedDashboard) {
     url.pathname = '/login'
@@ -36,15 +40,15 @@ export function proxy(request: NextRequest) {
       return NextResponse.redirect(url)
     }
 
-    if (pathname.startsWith('/customer') && role !== 'customer') {
+    if (matchesPortalPrefix(pathname, 'customer') && role !== 'customer') {
       url.pathname = `/${role}/dashboard`
       return NextResponse.redirect(url)
     }
-    if (pathname.startsWith('/mechanic') && role !== 'mechanic') {
+    if (matchesPortalPrefix(pathname, 'mechanic') && role !== 'mechanic') {
       url.pathname = `/${role}/dashboard`
       return NextResponse.redirect(url)
     }
-    if (pathname.startsWith('/admin') && role !== 'admin') {
+    if (matchesPortalPrefix(pathname, 'admin') && role !== 'admin') {
       url.pathname = `/${role}/dashboard`
       return NextResponse.redirect(url)
     }
