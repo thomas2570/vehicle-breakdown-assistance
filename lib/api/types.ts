@@ -21,6 +21,13 @@ export type ServiceType =
 
 export type RoadEnvironment = 'auto' | 'urban' | 'motorway' | 'remote'
 export type WeatherCondition = 'auto' | 'clear' | 'rain' | 'fog'
+export type PaymentStatus =
+  | 'NONE'
+  | 'QUOTED'
+  | 'AUTHORIZED'
+  | 'ARRIVED'
+  | 'CAPTURED'
+  | 'DISPUTED'
 
 export interface EnvironmentContextInfo {
   road_env: 'urban' | 'motorway' | 'remote'
@@ -120,6 +127,15 @@ export interface BreakdownRequest {
   dispatch_latency_ms?: number | null
   dispatch_road_env?: string | null
   dispatch_weather?: string | null
+  arrival_distance_meters?: number | null
+  arrival_verified?: boolean
+  payment_status?: PaymentStatus
+  quoted_amount?: number | null
+  quote_notes?: string | null
+  escrow_token?: string | null
+  dispute_reason?: string | null
+  customer_rating?: number | null
+  customer_review?: string | null
   created_at: string
   customer_name?: string | null
   customer_phone?: string | null

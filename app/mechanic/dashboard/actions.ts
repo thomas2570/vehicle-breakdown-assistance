@@ -148,3 +148,30 @@ export async function updateRequestStatus(requestId: number, newStatus: string) 
   revalidatePath('/mechanic/dashboard/history')
   return { success: true }
 }
+
+export async function submitMechanicQuote(
+  requestId: number,
+  amount: number,
+  notes?: string
+) {
+  const session = await getSession()
+  if (!session) return { error: 'Not authenticated' }
+
+  const { data, error } = await backendFetch<BreakdownRequest>(
+    `/api/v1/breakdowns/${requestId}/quote`,
+    {
+      method: 'POST',
+      token: session.token,
+      body: JSON.stringify({
+        amount,
+        notes: notes?.trim() || null,
+      }),
+    }
+  )
+
+  if (error || !data) return { error: error || 'Failed to submit quote' }
+
+  revalidatePath('/mechanic/dashboard')
+  revalidatePath('/mechanic/dashboard/requests')
+  return { success: true, breakdown: data }
+}

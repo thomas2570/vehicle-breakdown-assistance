@@ -11,9 +11,10 @@ import {
   CardFooter,
 } from '@/components/ui/card'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { MapPin, User, Car, Clock, CheckCircle2, CloudSun } from 'lucide-react'
+import { MapPin, User, Car, Clock, CheckCircle2, CloudSun, ShieldCheck } from 'lucide-react'
 import {
   AcceptJobButton,
+  MechanicQuoteForm,
   RejectJobButton,
   SimulateMoveButton,
   UpdateStatusButton,
@@ -177,6 +178,52 @@ export default async function MechanicRequestsPage() {
                         </span>
                       </div>
                     )}
+
+                    {/* Geofence & Payment Escrow Badges */}
+                    <div className="flex flex-wrap gap-2 text-xs">
+                      <span
+                        className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full font-medium ${
+                          request.arrival_verified
+                            ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300'
+                            : 'bg-zinc-100 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300'
+                        }`}
+                      >
+                        <ShieldCheck className="w-3.5 h-3.5" />
+                        {request.arrival_verified
+                          ? `Verified Arrival (${Math.round(request.arrival_distance_meters ?? 0)} m)`
+                          : request.arrival_distance_meters != null
+                            ? `${Math.round(request.arrival_distance_meters)} m from pin`
+                            : 'Move within 50 m to verify arrival'}
+                      </span>
+
+                      {request.payment_status && request.payment_status !== 'NONE' && (
+                        <span
+                          className={`inline-flex items-center px-2.5 py-1 rounded-full font-medium ${
+                            request.payment_status === 'CAPTURED'
+                              ? 'bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-300'
+                              : request.payment_status === 'DISPUTED'
+                                ? 'bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300'
+                                : 'bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300'
+                          }`}
+                        >
+                          Escrow: {request.payment_status}
+                          {request.quoted_amount != null
+                            ? ` • ₹${Math.round(request.quoted_amount)}`
+                            : ''}
+                        </span>
+                      )}
+                    </div>
+
+                    {request.status !== 'COMPLETED' &&
+                      (request.payment_status === 'NONE' ||
+                        request.payment_status === 'QUOTED' ||
+                        !request.payment_status) && (
+                        <MechanicQuoteForm
+                          requestId={request.id}
+                          existingAmount={request.quoted_amount}
+                          existingNotes={request.quote_notes}
+                        />
+                      )}
                   </CardContent>
                   <CardFooter className="border-t bg-zinc-50/50 dark:bg-zinc-900/20 pt-4 flex gap-2 flex-wrap">
                     <div className="flex gap-2 flex-wrap w-full">

@@ -43,6 +43,7 @@ export default async function AdminJobsPage() {
                 <TableHead>Customer</TableHead>
                 <TableHead>Assigned Provider</TableHead>
                 <TableHead>Status</TableHead>
+                <TableHead>Escrow &amp; Rating</TableHead>
                 <TableHead>Date</TableHead>
               </TableRow>
             </TableHeader>
@@ -82,6 +83,31 @@ export default async function AdminJobsPage() {
                         {job.status.replace(/_/g, ' ')}
                       </span>
                     </TableCell>
+                    <TableCell className="text-xs space-y-1">
+                      <div>
+                        {job.payment_status && job.payment_status !== 'NONE' ? (
+                          <span
+                            className={`px-2 py-0.5 rounded-full font-medium ${
+                              job.payment_status === 'DISPUTED'
+                                ? 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400'
+                                : job.payment_status === 'CAPTURED'
+                                  ? 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400'
+                                  : 'bg-zinc-100 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300'
+                            }`}
+                          >
+                            {job.payment_status}
+                            {job.quoted_amount != null ? ` ₹${Math.round(job.quoted_amount)}` : ''}
+                          </span>
+                        ) : (
+                          <span className="text-muted-foreground">No quote</span>
+                        )}
+                      </div>
+                      {job.customer_rating != null && (
+                        <div className="text-amber-600 font-medium">
+                          ★ {job.customer_rating}/5
+                        </div>
+                      )}
+                    </TableCell>
                     <TableCell className="text-sm text-muted-foreground">
                       {new Date(job.created_at).toLocaleDateString()}
                     </TableCell>
@@ -89,7 +115,7 @@ export default async function AdminJobsPage() {
                 ))
               ) : (
                 <TableRow>
-                  <TableCell colSpan={5} className="text-center py-6 text-muted-foreground">
+                  <TableCell colSpan={6} className="text-center py-6 text-muted-foreground">
                     No jobs found.
                   </TableCell>
                 </TableRow>
