@@ -106,7 +106,9 @@ class ProviderResponse(BaseModel):
     service_type: ServiceType
     latitude: float
     longitude: float
+    geohash: str | None = None
     rating: float
+    completed_jobs: int = 0
     is_available: bool
     created_at: datetime
     updated_at: datetime

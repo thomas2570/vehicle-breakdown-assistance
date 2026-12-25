@@ -1,7 +1,7 @@
 from datetime import datetime
 
 from geoalchemy2 import Geography
-from sqlalchemy import Boolean, Float, ForeignKey, String
+from sqlalchemy import Boolean, DateTime, Float, ForeignKey, Integer, String
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.database.base import Base
@@ -66,10 +66,39 @@ class Provider(Base):
         nullable=False,
     )
 
+    geohash: Mapped[str | None] = mapped_column(
+        String(12),
+        nullable=True,
+        index=True,
+    )
+
     rating: Mapped[float] = mapped_column(
         Float,
         nullable=False,
         default=0.0,
+    )
+
+    completed_jobs: Mapped[int] = mapped_column(
+        Integer,
+        nullable=False,
+        default=0,
+    )
+
+    bayesian_weighted_sum: Mapped[float] = mapped_column(
+        Float,
+        nullable=False,
+        default=0.0,
+    )
+
+    bayesian_weight_total: Mapped[float] = mapped_column(
+        Float,
+        nullable=False,
+        default=0.0,
+    )
+
+    last_trust_decay_at: Mapped[datetime | None] = mapped_column(
+        DateTime,
+        nullable=True,
     )
 
     is_available: Mapped[bool] = mapped_column(

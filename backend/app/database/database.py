@@ -230,5 +230,47 @@ def ensure_database_ready() -> None:
                     conn.execute(
                         text("ALTER TABLE providers ADD COLUMN user_id INTEGER NULL")
                     )
+                if "geohash" not in provider_cols:
+                    conn.execute(
+                        text("ALTER TABLE providers ADD COLUMN geohash VARCHAR(12) NULL")
+                    )
+                if "completed_jobs" not in provider_cols:
+                    conn.execute(
+                        text("ALTER TABLE providers ADD COLUMN completed_jobs INTEGER NOT NULL DEFAULT 0")
+                    )
+                if "bayesian_weighted_sum" not in provider_cols:
+                    conn.execute(
+                        text("ALTER TABLE providers ADD COLUMN bayesian_weighted_sum FLOAT NOT NULL DEFAULT 0.0")
+                    )
+                if "bayesian_weight_total" not in provider_cols:
+                    conn.execute(
+                        text("ALTER TABLE providers ADD COLUMN bayesian_weight_total FLOAT NOT NULL DEFAULT 0.0")
+                    )
+                if "last_trust_decay_at" not in provider_cols:
+                    conn.execute(
+                        text("ALTER TABLE providers ADD COLUMN last_trust_decay_at TIMESTAMP NULL")
+                    )
+
+            if inspector.has_table("breakdown_requests", schema=schema_arg):
+                breakdown_cols = {
+                    col["name"]
+                    for col in inspector.get_columns("breakdown_requests", schema=schema_arg)
+                }
+                for col_name in (
+                    "dispatch_score",
+                    "dispatch_eta_minutes",
+                    "dispatch_trust_score",
+                    "dispatch_distance_km",
+                    "dispatch_latency_ms",
+                ):
+                    if col_name not in breakdown_cols:
+                        conn.execute(
+                            text(f"ALTER TABLE breakdown_requests ADD COLUMN {col_name} FLOAT NULL")
+                        )
+                for env_col in ("dispatch_road_env", "dispatch_weather"):
+                    if env_col not in breakdown_cols:
+                        conn.execute(
+                            text(f"ALTER TABLE breakdown_requests ADD COLUMN {env_col} VARCHAR(20) NULL")
+                        )
 
         _DB_INITIALIZED = True

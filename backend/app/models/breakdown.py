@@ -67,6 +67,41 @@ class BreakdownRequest(Base):
         index=True,
     )
 
+    dispatch_score: Mapped[float | None] = mapped_column(
+        Float,
+        nullable=True,
+    )
+
+    dispatch_eta_minutes: Mapped[float | None] = mapped_column(
+        Float,
+        nullable=True,
+    )
+
+    dispatch_trust_score: Mapped[float | None] = mapped_column(
+        Float,
+        nullable=True,
+    )
+
+    dispatch_distance_km: Mapped[float | None] = mapped_column(
+        Float,
+        nullable=True,
+    )
+
+    dispatch_latency_ms: Mapped[float | None] = mapped_column(
+        Float,
+        nullable=True,
+    )
+
+    dispatch_road_env: Mapped[str | None] = mapped_column(
+        String(20),
+        nullable=True,
+    )
+
+    dispatch_weather: Mapped[str | None] = mapped_column(
+        String(20),
+        nullable=True,
+    )
+
     created_at: Mapped[datetime] = mapped_column(
         DateTime,
         default=datetime.utcnow,

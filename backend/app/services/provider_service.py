@@ -5,6 +5,7 @@ from sqlalchemy.orm import Session
 
 from app.database.database import IS_SQLITE
 from app.models.provider import Provider
+from app.services.gistall_engine import encode_geohash
 
 
 def build_location(
@@ -68,6 +69,7 @@ def create_provider(
             latitude=latitude,
             longitude=longitude,
         ),
+        geohash=encode_geohash(latitude, longitude),
         rating=0.0,
         is_available=True,
     )
@@ -178,6 +180,7 @@ def update_provider(
             latitude=latitude,
             longitude=longitude,
         )
+        provider.geohash = encode_geohash(latitude, longitude)
 
     provider.updated_at = datetime.now(timezone.utc).replace(tzinfo=None)
     db.commit()

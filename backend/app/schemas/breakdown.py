@@ -67,6 +67,13 @@ class BreakdownResponse(BaseModel):
     latitude: float
     longitude: float
     status: BreakdownStatus
+    dispatch_score: float | None = None
+    dispatch_eta_minutes: float | None = None
+    dispatch_trust_score: float | None = None
+    dispatch_distance_km: float | None = None
+    dispatch_latency_ms: float | None = None
+    dispatch_road_env: str | None = None
+    dispatch_weather: str | None = None
     created_at: datetime
 
     model_config = ConfigDict(from_attributes=True)
