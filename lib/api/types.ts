@@ -47,6 +47,7 @@ export interface BackendUser {
   email: string
   phone: string
   role: UserRole
+  created_at?: string | null
 }
 
 export interface TokenResponse {
@@ -166,4 +167,81 @@ export interface OfflineOutboxItem {
   clientCreatedAt: string
   checksumSha256: string
   lastError?: string | null
+}
+
+export interface AblationModelMetric {
+  model_key: string
+  model_name: string
+  description: string
+  avg_dispatch_ms: number
+  p95_dispatch_ms: number
+  astar_nodes: number
+  dijkstra_nodes: number
+  node_reduction_pct: number
+  eta_mae_min: number
+  offline_continuity_pct: number
+  cold_start_score: number
+}
+
+export interface ScenarioComparisonMetric {
+  scenario: string
+  environment: string
+  weather: string
+  haversine_eta_min: number
+  static_astar_eta_min: number
+  gistall_eta_min: number
+  astar_nodes: number
+  dijkstra_nodes: number
+  node_reduction_pct: number
+}
+
+export interface HypothesisStatus {
+  code: string
+  title: string
+  target: string
+  observed: string
+  status: string
+}
+
+export interface PrivacyComplianceStatus {
+  retention_days: number
+  eligible_for_cleanup: number
+  already_anonymized: number
+  last_anonymized_at?: string | null
+}
+
+export interface PlatformRoleTelemetry {
+  total_users: number
+  customers_count: number
+  mechanics_count: number
+  admins_count: number
+  total_providers: number
+  online_providers: number
+  verified_providers: number
+  total_breakdowns: number
+  active_breakdowns: number
+  completed_breakdowns: number
+  offline_synced_count: number
+  geofence_verified_count: number
+  disputed_count: number
+  dispute_rate_pct: number
+  live_avg_latency_ms?: number | null
+  live_p95_latency_ms?: number | null
+}
+
+export interface AdminEvaluationResponse {
+  telemetry: PlatformRoleTelemetry
+  ablation_models: AblationModelMetric[]
+  scenario_comparisons: ScenarioComparisonMetric[]
+  hypotheses: HypothesisStatus[]
+  privacy: PrivacyComplianceStatus
+  benchmark_sample_size: number
+  measured_at: string
+}
+
+export interface PrivacyCleanupResponse {
+  cleaned_count: number
+  retained_active_count: number
+  anonymized_at: string
+  policy_note: string
 }

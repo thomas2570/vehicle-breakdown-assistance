@@ -13,6 +13,7 @@ import {
   Users,
   Wrench,
   Activity,
+  BarChart3,
 } from 'lucide-react'
 import { signout } from '@/features/auth/actions'
 import type { UserRole } from '@/lib/api/types'
@@ -37,6 +38,7 @@ const adminLinks = [
   { href: '/admin/dashboard/users', label: 'Manage Users', icon: Users },
   { href: '/admin/dashboard/mechanics', label: 'Manage Providers', icon: Wrench },
   { href: '/admin/dashboard/jobs', label: 'Global Job Tracker', icon: Activity },
+  { href: '/admin/dashboard/evaluation', label: 'System Evaluation', icon: BarChart3 },
 ]
 
 export function SidebarNavContent({
