@@ -13,7 +13,7 @@ const plans = [
     description: 'Ideal for everyday drivers. Pay only when you request roadside assistance.',
     features: [
       'Free account & unlimited vehicle profiles',
-      'Instant PostGIS nearby mechanic matching',
+      'Instant nearby mechanic matching',
       'Live GPS mechanic tracking & route ETA',
       'Upfront service callout estimate before dispatch',
       '24/7 emergency breakdown requests',

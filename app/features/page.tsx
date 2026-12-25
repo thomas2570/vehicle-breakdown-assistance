@@ -19,9 +19,9 @@ import {
 const coreCapabilities = [
   {
     icon: MapPin,
-    title: 'PostGIS Spatial Radius Matching',
+    title: 'Instant Proximity Matching',
     description:
-      'Automatically discovers online service providers within your 50 km radius and ranks them using real geographic distance and customer rating.',
+      'Automatically discovers online service providers within your 50 km radius and matches you based on road ETA, weather, and partner reliability.',
   },
   {
     icon: Navigation,

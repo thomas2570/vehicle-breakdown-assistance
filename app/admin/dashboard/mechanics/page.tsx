@@ -31,7 +31,7 @@ export default async function AdminMechanicsPage() {
       <div>
         <h1 className="text-3xl font-bold tracking-tight">Service Providers</h1>
         <p className="text-muted-foreground mt-2">
-          Manage roadside assistance providers registered in PostgreSQL/PostGIS.
+          Manage registered roadside assistance mechanics and service partners.
         </p>
       </div>
 

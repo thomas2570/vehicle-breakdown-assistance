@@ -21,14 +21,14 @@ const pillars = [
   {
     icon: MapPin,
     step: '01',
-    title: 'PostGIS Spatial Radius Matching',
-    desc: 'Traditional roadside assistance relies on static phone directories and guesswork. RescueRoad converts every breakdown pin and partner garage into geographic coordinates and queries available specialists within a 50 km radius in milliseconds.',
+    title: 'Instant Proximity Matching',
+    desc: 'Traditional roadside assistance relies on static phone directories and guesswork. RescueRoad converts every breakdown pin and partner garage into live coordinates and finds available specialists within a 50 km radius in seconds.',
   },
   {
     icon: Sliders,
     step: '02',
-    title: 'Explainable Distance + Rating Ranking',
-    desc: 'Every candidate mechanic is matched by required specialty (engine, tyre, battery, fuel delivery, towing, EV charging) and scored using a transparent 60% proximity + 40% verified rating formula so help arrives fast and reliably.',
+    title: 'Smart Specialty & Reliability Ranking',
+    desc: 'Every candidate mechanic is matched by required specialty (engine, tyre, battery, fuel delivery, towing, EV charging) and prioritized by live ETA, road & weather conditions, and verified customer reliability.',
   },
   {
     icon: Route,
@@ -57,7 +57,7 @@ const values = [
   {
     icon: Cpu,
     title: 'Engineering Built for Reliability',
-    desc: 'Powered by a modular Next.js frontend and a FastAPI + PostgreSQL/PostGIS backend architecture designed for resilience, clean APIs, and future road-intelligence scaling.',
+    desc: 'Powered by a modern high-availability cloud architecture designed for resilience, speed, and road-intelligence scaling.',
   },
 ]
 
@@ -124,7 +124,7 @@ export default function AboutPage() {
           <div className="lg:col-span-5 grid grid-cols-2 gap-4">
             {[
               { value: '15 min', label: 'Target Dispatch ETA' },
-              { value: '50 km', label: 'PostGIS Search Radius' },
+              { value: '50 km', label: 'Coverage Radius' },
               { value: '7+', label: 'Specialist Categories' },
               { value: '24/7', label: 'Live Telemetry Ready' },
             ].map((stat) => (

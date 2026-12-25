@@ -11,7 +11,7 @@ import {
   CardFooter,
 } from '@/components/ui/card'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { MapPin, User, Car, Clock, CheckCircle2 } from 'lucide-react'
+import { MapPin, User, Car, Clock, CheckCircle2, CloudSun } from 'lucide-react'
 import {
   AcceptJobButton,
   RejectJobButton,
@@ -167,6 +167,16 @@ export default async function MechanicRequestsPage() {
                         </p>
                       </div>
                     )}
+
+                    {(request.dispatch_road_env || request.dispatch_weather) && (
+                      <div className="flex items-center gap-2 text-xs text-muted-foreground bg-zinc-50 dark:bg-zinc-900 px-3 py-2 rounded-lg border">
+                        <CloudSun className="w-3.5 h-3.5 text-amber-500 shrink-0" />
+                        <span className="capitalize">
+                          Conditions: {request.dispatch_road_env || 'urban'} road •{' '}
+                          {request.dispatch_weather || 'clear'} weather
+                        </span>
+                      </div>
+                    )}
                   </CardContent>
                   <CardFooter className="border-t bg-zinc-50/50 dark:bg-zinc-900/20 pt-4 flex gap-2 flex-wrap">
                     <div className="flex gap-2 flex-wrap w-full">
@@ -269,6 +279,15 @@ export default async function MechanicRequestsPage() {
                         Lat: {request.latitude.toFixed(5)}, Lng: {request.longitude.toFixed(5)}
                       </p>
                     </div>
+                    {(request.dispatch_road_env || request.dispatch_weather) && (
+                      <div className="flex items-center gap-2 text-xs text-muted-foreground bg-zinc-50 dark:bg-zinc-900 px-3 py-2 rounded-lg border">
+                        <CloudSun className="w-3.5 h-3.5 text-amber-500 shrink-0" />
+                        <span className="capitalize">
+                          Conditions: {request.dispatch_road_env || 'urban'} road •{' '}
+                          {request.dispatch_weather || 'clear'} weather
+                        </span>
+                      </div>
+                    )}
                   </CardContent>
                   <CardFooter className="border-t pt-4 flex gap-2">
                     <AcceptJobButton requestId={request.id} providerId={provider.id} />

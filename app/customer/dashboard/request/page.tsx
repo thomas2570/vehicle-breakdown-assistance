@@ -381,23 +381,16 @@ export default function RequestHelpPage() {
                   )}
                   <span className="font-medium text-foreground">
                     {envInfo
-                      ? `${roadEnv === 'auto' && weather === 'auto' ? 'Auto-Detected:' : 'Active:'} ${envInfo.road_label} • ${envInfo.weather_label}`
+                      ? `${roadEnv === 'auto' && weather === 'auto' ? 'Auto-Detected:' : 'Simulated:'} ${envInfo.road_label} • ${envInfo.weather_label}`
                       : 'Detecting road & weather conditions automatically...'}
                   </span>
-                  {envInfo && (
-                    <span className="text-[11px] text-muted-foreground font-mono">
-                      (α={envInfo.traffic_factor.toFixed(2)}×, β={envInfo.weather_factor.toFixed(2)}×)
-                    </span>
-                  )}
                 </div>
 
-                <div className="flex items-center gap-2">
-                  {nearbyMechanics[0]?.dispatch_latency_ms != null && (
-                    <span className="inline-flex items-center gap-1 font-mono text-[11px] text-emerald-700 dark:text-emerald-400">
-                      <Zap className="w-3 h-3" />
-                      GISTALL • {nearbyMechanics[0].dispatch_latency_ms} ms
-                    </span>
-                  )}
+                <div className="flex items-center gap-2.5">
+                  <span className="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-700 dark:text-emerald-400">
+                    <Zap className="w-3 h-3" />
+                    Instant Matching
+                  </span>
                   <button
                     type="button"
                     onClick={() => setShowDemoOverrides((v) => !v)}
@@ -454,7 +447,7 @@ export default function RequestHelpPage() {
             {/* Nearby Mechanics List below the Map */}
             <div className="space-y-2">
               <div className="flex items-center justify-between text-sm font-medium">
-                <span>GISTALL Ranked Mechanics (Geohash + A* ETA + Bayesian Trust)</span>
+                <span>Recommended Mechanics Nearby</span>
                 {mapLoading && (
                   <span className="text-xs text-muted-foreground">Scanning...</span>
                 )}
@@ -464,8 +457,8 @@ export default function RequestHelpPage() {
                 <div className="grid gap-2 sm:grid-cols-2">
                   {nearbyMechanics.map((m, idx) => {
                     const isSelected = selectedMechanic?.id === m.id
-                    const trustVal = m.bayesian_trust ?? 0.5
-                    const scorePct =
+                    const reliabilityPct = Math.round((m.bayesian_trust ?? 0.5) * 100)
+                    const matchPct =
                       m.utility_score != null ? Math.round(m.utility_score * 100) : null
                     return (
                       <button
@@ -501,28 +494,21 @@ export default function RequestHelpPage() {
                           </span>
                           {m.estimated_eta_minutes != null && (
                             <span className="flex items-center gap-0.5 text-blue-600 dark:text-blue-400 font-medium">
-                              <Clock className="w-3 h-3" /> ~{m.estimated_eta_minutes} min
+                              <Clock className="w-3 h-3" /> ~{m.estimated_eta_minutes} min ETA
                             </span>
                           )}
                           <span className="flex items-center gap-0.5">
                             <ShieldCheck className="w-3 h-3 text-emerald-600" />
-                            Trust {trustVal.toFixed(2)} (
                             {m.completed_jobs && m.completed_jobs > 0
-                              ? `${m.completed_jobs} jobs`
-                              : 'New'}
-                            )
+                              ? `${reliabilityPct}% Reliable (${m.completed_jobs} jobs)`
+                              : 'Verified Partner'}
                           </span>
                         </div>
 
                         <div className="mt-1 flex flex-wrap items-center gap-2 text-[11px] text-muted-foreground">
-                          {scorePct != null && (
-                            <span className="font-mono text-foreground font-medium">
-                              Sᵢ: {scorePct}%
-                            </span>
-                          )}
-                          {m.geohash && (
-                            <span className="font-mono px-1.5 py-0.2 rounded bg-zinc-100 dark:bg-zinc-800">
-                              #{m.geohash}
+                          {matchPct != null && (
+                            <span className="text-foreground font-medium">
+                              {matchPct}% Match
                             </span>
                           )}
                           <span className="capitalize">

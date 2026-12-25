@@ -87,7 +87,7 @@ export default function LandingPage() {
                 variants={fadeIn}
                 className="text-base sm:text-lg text-zinc-600 dark:text-zinc-400 max-w-2xl mx-auto leading-relaxed"
               >
-                On-demand vehicle breakdown assistance powered by PostGIS spatial matching and live Uber-style GPS tracking. Connect with verified local mechanics in minutes—with zero mandatory subscriptions.
+                On-demand vehicle breakdown assistance powered by smart proximity matching and live GPS tracking. Connect with verified local mechanics in minutes—with zero mandatory subscriptions.
               </motion.p>
 
               <motion.div
@@ -121,7 +121,7 @@ export default function LandingPage() {
                   <CheckCircle2 className="w-4 h-4 text-emerald-600" /> ₹0 Platform Fee on 1st Rescue
                 </span>
                 <span className="inline-flex items-center gap-1.5">
-                  <CheckCircle2 className="w-4 h-4 text-emerald-600" /> Live OSRM Route &amp; ETA
+                  <CheckCircle2 className="w-4 h-4 text-emerald-600" /> Live Road Route &amp; ETA
                 </span>
                 <span className="inline-flex items-center gap-1.5">
                   <CheckCircle2 className="w-4 h-4 text-emerald-600" /> Verified Local Workshops
@@ -219,8 +219,8 @@ export default function LandingPage() {
                 },
                 {
                   icon: Clock,
-                  title: '2. Geo-Ranked Match',
-                  desc: 'Our PostGIS engine evaluates distance and rating to dispatch the best specialist within 50 km.',
+                  title: '2. Smart Proximity Match',
+                  desc: 'Our dispatch engine evaluates distance, road conditions, and reliability to assign the best specialist within 50 km.',
                 },
                 {
                   icon: Wrench,
@@ -348,18 +348,18 @@ export default function LandingPage() {
                 {[
                   {
                     icon: MapPin,
-                    title: 'PostGIS Spatial Radius',
-                    desc: 'Sub-second discovery across mechanics within 50 km.',
+                    title: '50 km Smart Coverage',
+                    desc: 'Instant discovery across verified mechanics within 50 km.',
                   },
                   {
                     icon: Sliders,
-                    title: '60 / 40 Smart Ranking',
-                    desc: 'Balances proximity and verified rating automatically.',
+                    title: 'Reliability-First Matching',
+                    desc: 'Balances travel ETA, road conditions, and verified partner ratings.',
                   },
                   {
                     icon: Route,
-                    title: 'OSRM Live Routing',
-                    desc: 'Real road paths and live ETA updates every few seconds.',
+                    title: 'Live Road Routing & ETA',
+                    desc: 'Real road paths and live arrival updates every few seconds.',
                   },
                   {
                     icon: Shield,

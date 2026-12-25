@@ -27,7 +27,7 @@ const STAGES = [
   {
     id: 'matched',
     label: 'Matched',
-    badge: 'POSTGIS MATCH',
+    badge: 'BEST MATCH',
     eta: '9 min',
     distance: '2.9 km',
     statusText: 'Nearest verified specialist assigned',

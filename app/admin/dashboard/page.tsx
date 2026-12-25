@@ -32,7 +32,7 @@ export default async function AdminDashboard() {
       <div>
         <h1 className="text-3xl font-bold tracking-tight">Admin Headquarters</h1>
         <p className="text-muted-foreground mt-2">
-          Platform overview and global statistics from FastAPI backend.
+          Platform overview and live dispatch statistics.
         </p>
       </div>
 

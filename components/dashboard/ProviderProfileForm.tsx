@@ -61,7 +61,7 @@ export function ProviderProfileForm({
         <CardTitle>{provider ? 'Shop Profile' : 'Register Your Service Shop'}</CardTitle>
         <CardDescription>
           {provider
-            ? 'Update your roadside assistance provider profile in FastAPI.'
+            ? 'Update your roadside assistance workshop profile and service radius.'
             : 'Complete your provider registration to receive nearby breakdown jobs.'}
         </CardDescription>
       </CardHeader>
