@@ -7,6 +7,7 @@ from fastapi.responses import JSONResponse
 from sqlalchemy import text
 from sqlalchemy.exc import OperationalError, ProgrammingError
 
+from app.api.v1.admin import router as admin_router
 from app.api.v1.auth import router as auth_router
 from app.api.v1.breakdowns import router as breakdown_router
 from app.api.v1.location import router as location_router
@@ -63,6 +64,7 @@ app.add_middleware(
 
 
 app.include_router(auth_router, prefix="/api/v1")
+app.include_router(admin_router, prefix="/api/v1")
 app.include_router(vehicle_router, prefix="/api/v1")
 app.include_router(breakdown_router, prefix="/api/v1")
 app.include_router(provider_router, prefix="/api/v1")

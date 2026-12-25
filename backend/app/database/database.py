@@ -316,5 +316,9 @@ def ensure_database_ready() -> None:
                     conn.execute(
                         text("ALTER TABLE breakdown_requests ADD COLUMN checksum_sha256 VARCHAR(64) NULL")
                     )
+                if "privacy_anonymized_at" not in breakdown_cols:
+                    conn.execute(
+                        text("ALTER TABLE breakdown_requests ADD COLUMN privacy_anonymized_at TIMESTAMP NULL")
+                    )
 
         _DB_INITIALIZED = True

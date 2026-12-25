@@ -1,3 +1,4 @@
+from datetime import datetime
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field
@@ -57,6 +58,7 @@ class UserResponse(BaseModel):
     email: EmailStr
     phone: str
     role: str = "customer"
+    created_at: datetime | None = None
 
     model_config = ConfigDict(
         from_attributes=True,
