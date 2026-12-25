@@ -1,15 +1,32 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { BACKEND_URL } from '@/lib/api/config'
+import { resolveBackendUrl } from '@/lib/api/config'
 import { TOKEN_COOKIE } from '@/lib/api/session'
+
+function isAllowedUpstreamPath(segments: string[]): boolean {
+  if (!segments || segments.length === 0) return false
+  if (segments.some((seg) => !seg || seg === '.' || seg === '..' || seg.includes('..'))) {
+    return false
+  }
+  const joined = segments.join('/')
+  return joined.startsWith('api/v1/') || joined.startsWith('health/')
+}
 
 async function proxyRequest(
   request: NextRequest,
   context: { params: Promise<{ path: string[] }> }
 ) {
   const { path } = await context.params
+  if (!isAllowedUpstreamPath(path)) {
+    return NextResponse.json(
+      { detail: 'Blocked proxy path. Only api/v1/* and health/* endpoints are permitted.' },
+      { status: 400 }
+    )
+  }
+
   const targetPath = path.join('/')
   const search = request.nextUrl.search
-  const targetUrl = `${BACKEND_URL}/${targetPath}${search}`
+  const baseUrl = await resolveBackendUrl(request.nextUrl.origin)
+  const targetUrl = `${baseUrl}/${targetPath}${search}`
 
   const token = request.cookies.get(TOKEN_COOKIE)?.value
   const headers = new Headers()
@@ -21,6 +38,11 @@ async function proxyRequest(
 
   if (token) {
     headers.set('Authorization', `Bearer ${token}`)
+  }
+
+  const bypassSecret = process.env.VERCEL_AUTOMATION_BYPASS_SECRET?.trim()
+  if (bypassSecret && baseUrl.startsWith('https://')) {
+    headers.set('x-vercel-protection-bypass', bypassSecret)
   }
 
   const hasBody = request.method !== 'GET' && request.method !== 'HEAD'
@@ -48,7 +70,7 @@ async function proxyRequest(
   } catch (err) {
     const message = err instanceof Error ? err.message : 'Backend unavailable'
     return NextResponse.json(
-      { detail: `Cannot reach backend (${BACKEND_URL}): ${message}` },
+      { detail: `Cannot reach backend (${baseUrl}): ${message}` },
       { status: 503 }
     )
   }

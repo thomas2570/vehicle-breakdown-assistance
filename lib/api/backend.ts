@@ -1,4 +1,4 @@
-import { BACKEND_URL } from './config'
+import { resolveBackendUrl } from './config'
 
 export interface ApiResult<T> {
   data: T | null
@@ -30,21 +30,32 @@ export function extractErrorMessage(payload: unknown, fallback = 'Request failed
 
 export async function backendFetch<T>(
   path: string,
-  options: RequestInit & { token?: string | null } = {}
+  options: RequestInit & { token?: string | null; requestOrigin?: string } = {}
 ): Promise<ApiResult<T>> {
-  const { token, headers: customHeaders, ...rest } = options
+  const { token, requestOrigin, headers: customHeaders, ...rest } = options
   const headers = new Headers(customHeaders)
+  const baseUrl = await resolveBackendUrl(requestOrigin)
 
   if (token) {
     headers.set('Authorization', `Bearer ${token}`)
   }
 
-  if (rest.body && !(rest.body instanceof FormData) && !(rest.body instanceof URLSearchParams) && !headers.has('Content-Type')) {
+  const bypassSecret = process.env.VERCEL_AUTOMATION_BYPASS_SECRET?.trim()
+  if (bypassSecret && baseUrl.startsWith('https://')) {
+    headers.set('x-vercel-protection-bypass', bypassSecret)
+  }
+
+  if (
+    rest.body &&
+    !(rest.body instanceof FormData) &&
+    !(rest.body instanceof URLSearchParams) &&
+    !headers.has('Content-Type')
+  ) {
     headers.set('Content-Type', 'application/json')
   }
 
   try {
-    const response = await fetch(`${BACKEND_URL}${path}`, {
+    const response = await fetch(`${baseUrl}${path}`, {
       ...rest,
       headers,
       cache: rest.cache ?? 'no-store',
@@ -81,7 +92,7 @@ export async function backendFetch<T>(
     const message = err instanceof Error ? err.message : 'Unable to reach backend server'
     return {
       data: null,
-      error: `Backend connection failed (${BACKEND_URL}): ${message}`,
+      error: `Backend connection failed (${baseUrl}): ${message}`,
       status: 503,
     }
   }

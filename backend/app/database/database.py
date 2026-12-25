@@ -1,13 +1,35 @@
 import logging
+import os
+import re
 import socket
+import threading
 from urllib.parse import urlparse
 
-from sqlalchemy import create_engine, text
+from sqlalchemy import create_engine, event, inspect, text
 from sqlalchemy.orm import sessionmaker
 
 from app.config import settings
 
 logger = logging.getLogger(__name__)
+
+_DB_INIT_LOCK = threading.Lock()
+_DB_INITIALIZED = False
+
+
+def _normalize_postgres_url(url: str) -> str:
+    cleaned = url.strip()
+    if cleaned.startswith("postgres://"):
+        cleaned = "postgresql://" + cleaned[len("postgres://"):]
+    return cleaned
+
+
+def _validate_schema_name(schema: str) -> str:
+    candidate = schema.strip()
+    if not candidate:
+        return "public"
+    if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", candidate):
+        raise ValueError(f"Invalid PostgreSQL schema name: {candidate!r}")
+    return candidate
 
 
 def _is_tcp_reachable(url: str, timeout: float = 0.25) -> bool:
@@ -22,50 +44,191 @@ def _is_tcp_reachable(url: str, timeout: float = 0.25) -> bool:
         return False
 
 
-def _resolve_database_url() -> tuple[str, bool]:
+def _detect_postgres_schema(pg_url: str, probe_engine) -> str:
+    if settings.db_schema.strip():
+        return _validate_schema_name(settings.db_schema)
+
+    if "supabase." in pg_url.lower():
+        return "roadside_api"
+
+    try:
+        with probe_engine.connect() as conn:
+            data_type = conn.execute(
+                text(
+                    "SELECT data_type FROM information_schema.columns "
+                    "WHERE table_schema = 'public' AND table_name = 'users' AND column_name = 'id'"
+                )
+            ).scalar()
+            if data_type and data_type.lower() == "uuid":
+                return "roadside_api"
+    except Exception:
+        pass
+
+    return "public"
+
+
+def _resolve_database_config() -> tuple[str | None, bool, str, str | None]:
     """
-    Use the configured PostgreSQL/PostGIS database when reachable.
-    In development, fall back fast to local SQLite if PostgreSQL is offline.
+    Resolve active database URL, SQLite flag, PostgreSQL schema, and optional config error.
     """
-    configured_url = settings.database_url
+    configured_url = _normalize_postgres_url(settings.database_url)
+
+    if not configured_url:
+        if settings.app_env == "development" or settings.allow_sqlite_fallback:
+            logger.warning("DATABASE_URL not set; using local SQLite (./roadside_dev.db).")
+            return "sqlite:///./roadside_dev.db", True, "public", None
+        return (
+            None,
+            False,
+            "roadside_api",
+            "DATABASE_URL is not configured. Add your Supabase PostgreSQL Session Pooler URL to Vercel Environment Variables and redeploy.",
+        )
 
     if configured_url.startswith("sqlite"):
-        return configured_url, True
+        return configured_url, True, "public", None
 
     if settings.app_env == "development" and not _is_tcp_reachable(configured_url):
         logger.warning(
             "PostgreSQL is unreachable. Falling back fast to local SQLite (./roadside_dev.db)."
         )
-        return "sqlite:///./roadside_dev.db", True
+        return "sqlite:///./roadside_dev.db", True, "public", None
 
-    connect_args = {"connect_timeout": 2} if configured_url.startswith("postgresql") else {}
+    connect_args = {"connect_timeout": 3} if configured_url.startswith("postgresql") else {}
     probe_engine = create_engine(configured_url, connect_args=connect_args)
     try:
         with probe_engine.connect() as conn:
             conn.execute(text("SELECT 1"))
-        return configured_url, False
+        schema = _detect_postgres_schema(configured_url, probe_engine)
+        return configured_url, False, schema, None
     except Exception as exc:
-        if settings.app_env == "development":
+        if settings.app_env == "development" or settings.allow_sqlite_fallback:
             logger.warning(
                 "PostgreSQL connection failed (%s). Falling back to local SQLite (./roadside_dev.db).",
                 exc,
             )
-            return "sqlite:///./roadside_dev.db", True
-        return configured_url, False
+            return "sqlite:///./roadside_dev.db", True, "public", None
+        schema = _validate_schema_name(settings.db_schema or ("roadside_api" if "supabase." in configured_url.lower() else "public"))
+        return configured_url, False, schema, None
     finally:
         probe_engine.dispose()
 
 
-ACTIVE_DATABASE_URL, IS_SQLITE = _resolve_database_url()
-
-engine_kwargs: dict = {"pool_pre_ping": True}
-if IS_SQLITE:
-    engine_kwargs["connect_args"] = {"check_same_thread": False}
-
-engine = create_engine(ACTIVE_DATABASE_URL, **engine_kwargs)
-
-SessionLocal = sessionmaker(
-    bind=engine,
-    autocommit=False,
-    autoflush=False,
+ACTIVE_DATABASE_URL, IS_SQLITE, ACTIVE_DB_SCHEMA, DATABASE_CONFIG_ERROR = (
+    _resolve_database_config()
 )
+
+if ACTIVE_DATABASE_URL:
+    engine_kwargs: dict = {"pool_pre_ping": True}
+    if IS_SQLITE:
+        engine_kwargs["connect_args"] = {"check_same_thread": False}
+    else:
+        if os.getenv("VERCEL") == "1":
+            engine_kwargs["pool_size"] = 2
+            engine_kwargs["max_overflow"] = 3
+        engine_kwargs["connect_args"] = {"connect_timeout": 5}
+
+    engine = create_engine(ACTIVE_DATABASE_URL, **engine_kwargs)
+
+    if not IS_SQLITE:
+        @event.listens_for(engine, "connect")
+        def _set_postgres_search_path(dbapi_connection, _connection_record):
+            cursor = dbapi_connection.cursor()
+            try:
+                if ACTIVE_DB_SCHEMA != "public":
+                    cursor.execute(
+                        f"SET search_path TO {ACTIVE_DB_SCHEMA}, public, extensions"
+                    )
+                else:
+                    cursor.execute("SET search_path TO public, extensions")
+            except Exception:
+                pass
+            finally:
+                cursor.close()
+
+    SessionLocal = sessionmaker(
+        bind=engine,
+        autocommit=False,
+        autoflush=False,
+    )
+else:
+    engine = None
+    SessionLocal = None
+
+
+def ensure_database_ready() -> None:
+    """
+    Idempotently initialize schema, PostGIS (if needed), tables, and lightweight
+    column additions once per process (critical for cold-start serverless lambdas).
+    """
+    global _DB_INITIALIZED
+    if _DB_INITIALIZED or engine is None:
+        return
+
+    with _DB_INIT_LOCK:
+        if _DB_INITIALIZED or engine is None:
+            return
+
+        import app.models  # noqa: F401
+        from app.database.base import Base
+
+        with engine.begin() as conn:
+            if not IS_SQLITE:
+                if ACTIVE_DB_SCHEMA != "public":
+                    conn.execute(
+                        text(f"CREATE SCHEMA IF NOT EXISTS {ACTIVE_DB_SCHEMA}")
+                    )
+                    conn.execute(
+                        text(
+                            f"SET search_path TO {ACTIVE_DB_SCHEMA}, public, extensions"
+                        )
+                    )
+
+                try:
+                    has_geography = conn.execute(
+                        text(
+                            "SELECT 1 FROM pg_type t "
+                            "JOIN pg_namespace n ON n.oid = t.typnamespace "
+                            "WHERE t.typname = 'geography' "
+                            "AND n.nspname IN ('public', 'extensions')"
+                        )
+                    ).scalar()
+                    if not has_geography:
+                        conn.execute(text("CREATE EXTENSION IF NOT EXISTS postgis"))
+                except Exception as exc:
+                    logger.warning("Skipping CREATE EXTENSION postgis check: %s", exc)
+
+            Base.metadata.create_all(bind=conn)
+
+            inspector = inspect(conn)
+            schema_arg = None if IS_SQLITE else ACTIVE_DB_SCHEMA
+
+            if inspector.has_table("users", schema=schema_arg):
+                user_cols = {
+                    col["name"]
+                    for col in inspector.get_columns("users", schema=schema_arg)
+                }
+                if "role" not in user_cols:
+                    conn.execute(
+                        text(
+                            "ALTER TABLE users ADD COLUMN role VARCHAR(20) NOT NULL DEFAULT 'customer'"
+                        )
+                    )
+                    if inspector.has_table("providers", schema=schema_arg):
+                        conn.execute(
+                            text(
+                                "UPDATE users SET role = 'mechanic' "
+                                "WHERE EXISTS (SELECT 1 FROM providers WHERE providers.phone = users.phone)"
+                            )
+                        )
+
+            if inspector.has_table("providers", schema=schema_arg):
+                provider_cols = {
+                    col["name"]
+                    for col in inspector.get_columns("providers", schema=schema_arg)
+                }
+                if "user_id" not in provider_cols:
+                    conn.execute(
+                        text("ALTER TABLE providers ADD COLUMN user_id INTEGER NULL")
+                    )
+
+        _DB_INITIALIZED = True

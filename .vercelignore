@@ -1,0 +1,12 @@
+# Exclude local virtualenvs, SQLite dev DBs, caches, and build output from Vercel uploads
+backend/.venv/
+backend/.venv/**
+**/.venv/
+**/__pycache__/
+**/*.pyc
+backend/*.db
+*.db
+.next/
+.git/
+node_modules/
+test-auth.js

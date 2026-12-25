@@ -1,3 +1,4 @@
+import os
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request
@@ -7,14 +8,18 @@ from sqlalchemy import text
 from sqlalchemy.exc import OperationalError, ProgrammingError
 
 from app.api.v1.auth import router as auth_router
-from app.api.v1.vehicles import router as vehicle_router
 from app.api.v1.breakdowns import router as breakdown_router
-from app.api.v1.providers import router as provider_router
 from app.api.v1.location import router as location_router
-
+from app.api.v1.providers import router as provider_router
+from app.api.v1.vehicles import router as vehicle_router
 from app.config.settings import get_settings
-from app.database.base import Base
-from app.database.database import IS_SQLITE, engine
+from app.database.database import (
+    ACTIVE_DB_SCHEMA,
+    DATABASE_CONFIG_ERROR,
+    IS_SQLITE,
+    engine,
+    ensure_database_ready,
+)
 
 
 settings = get_settings()
@@ -22,24 +27,7 @@ settings = get_settings()
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
-    if IS_SQLITE:
-        import app.models  # noqa: F401
-        Base.metadata.create_all(bind=engine)
-        with engine.begin() as connection:
-            cols = [
-                row[1]
-                for row in connection.execute(text("PRAGMA table_info(users)")).fetchall()
-            ]
-            if "role" not in cols:
-                connection.execute(
-                    text("ALTER TABLE users ADD COLUMN role VARCHAR(20) NOT NULL DEFAULT 'customer'")
-                )
-                connection.execute(
-                    text(
-                        "UPDATE users SET role = 'mechanic' "
-                        "WHERE EXISTS (SELECT 1 FROM providers WHERE providers.phone = users.phone)"
-                    )
-                )
+    ensure_database_ready()
     yield
 
 
@@ -49,6 +37,7 @@ app = FastAPI(
     version=settings.app_version,
     debug=settings.debug,
     lifespan=lifespan,
+    redirect_slashes=False,
 )
 
 cors_origins = [
@@ -56,6 +45,13 @@ cors_origins = [
     for origin in settings.cors_origins.split(",")
     if origin.strip()
 ]
+
+for vercel_host_var in ("VERCEL_PROJECT_PRODUCTION_URL", "VERCEL_URL"):
+    host = (os.getenv(vercel_host_var) or "").strip()
+    if host:
+        origin = f"https://{host}"
+        if origin not in cors_origins:
+            cors_origins.append(origin)
 
 app.add_middleware(
     CORSMiddleware,
@@ -75,25 +71,26 @@ app.include_router(location_router, prefix="/api/v1")
 
 @app.exception_handler(OperationalError)
 async def sqlalchemy_operational_error_handler(request: Request, exc: OperationalError):
-    return JSONResponse(
-        status_code=503,
-        content={
-            "detail": "Database is not reachable (localhost:5433). Please start Docker Desktop and run 'docker compose up -d' in backend/."
-        },
+    detail = (
+        "Database is not reachable (localhost:5433). Start Docker Postgres or let SQLite dev fallback run."
+        if settings.app_env == "development"
+        else "Production PostgreSQL database is unreachable. Verify Supabase DATABASE_URL (Session Pooler) in Vercel Environment Variables."
     )
+    return JSONResponse(status_code=503, content={"detail": detail})
 
 
 @app.exception_handler(ProgrammingError)
 async def sqlalchemy_programming_error_handler(request: Request, exc: ProgrammingError):
-    return JSONResponse(
-        status_code=500,
-        content={
-            "detail": "Database tables are missing or outdated. Please run 'alembic upgrade head' in backend/."
-        },
+    detail = (
+        "Database tables or extensions are missing. Run 'alembic upgrade head' or verify PostGIS is enabled."
+        if settings.app_env == "development"
+        else "Database tables/PostGIS are missing or mismatched. Verify PostGIS is enabled in Supabase and check schema initialization."
     )
+    return JSONResponse(status_code=500, content={"detail": detail})
 
 
 @app.get("/")
+@app.get("/api/v1/health")
 async def root():
     return {
         "status": "success",
@@ -103,10 +100,21 @@ async def root():
     }
 
 
-
 @app.get("/health/database")
+@app.get("/api/v1/health/database")
 async def database_health_check():
+    if DATABASE_CONFIG_ERROR or engine is None:
+        return JSONResponse(
+            status_code=503,
+            content={
+                "status": "unhealthy",
+                "database": "unconfigured",
+                "error": DATABASE_CONFIG_ERROR or "DATABASE_URL is not configured.",
+            },
+        )
+
     try:
+        ensure_database_ready()
         with engine.connect() as connection:
             connection.execute(text("SELECT 1"))
 
@@ -114,11 +122,15 @@ async def database_health_check():
             "status": "healthy",
             "database": "connected",
             "engine": "sqlite-fallback" if IS_SQLITE else "postgresql-postgis",
+            "schema": "main" if IS_SQLITE else ACTIVE_DB_SCHEMA,
         }
 
     except Exception as exc:
-        return {
-            "status": "unhealthy",
-            "database": "disconnected",
-            "error": str(exc),
-        }
+        return JSONResponse(
+            status_code=503,
+            content={
+                "status": "unhealthy",
+                "database": "disconnected",
+                "error": str(exc),
+            },
+        )
