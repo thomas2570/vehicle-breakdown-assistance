@@ -1,6 +1,7 @@
 'use server'
 
 import { revalidatePath } from 'next/cache'
+import { headers } from 'next/headers'
 import { redirect } from 'next/navigation'
 import { backendFetch } from '@/lib/api/backend'
 import {
@@ -15,6 +16,19 @@ import type {
   UserRole,
 } from '@/lib/api/types'
 
+async function getForwardedIpHeaders(): Promise<Record<string, string> | undefined> {
+  try {
+    const hdrs = await headers()
+    const ip =
+      hdrs.get('x-forwarded-for')?.split(',')[0]?.trim() ||
+      hdrs.get('x-real-ip')?.trim() ||
+      hdrs.get('x-client-ip')?.trim()
+    return ip ? { 'x-client-ip': ip, 'x-forwarded-for': ip } : undefined
+  } catch {
+    return undefined
+  }
+}
+
 export async function login(formData: FormData) {
   const identifier = ((formData.get('email') as string) || '').trim()
   const password = (formData.get('password') as string) || ''
@@ -23,23 +37,31 @@ export async function login(formData: FormData) {
     return { error: 'Email/phone and password are required.' }
   }
 
+  const ipHeaders = await getForwardedIpHeaders()
   const body = new URLSearchParams()
   body.set('username', identifier)
   body.set('password', password)
 
-  const { data: tokenData, error: loginError } = await backendFetch<TokenResponse>(
-    '/api/v1/auth/login',
-    {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/x-www-form-urlencoded',
-      },
-      body,
-    }
-  )
+  const {
+    data: tokenData,
+    error: loginError,
+    status,
+    retryAfterSeconds,
+  } = await backendFetch<TokenResponse>('/api/v1/auth/login', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/x-www-form-urlencoded',
+      ...ipHeaders,
+    },
+    body,
+  })
 
   if (loginError || !tokenData?.access_token) {
-    return { error: loginError || 'Invalid email/phone or password' }
+    return {
+      error: loginError || 'Invalid email/phone or password',
+      status,
+      retryAfterSeconds,
+    }
   }
 
   const { data: user, error: meError } = await backendFetch<BackendUser>(
@@ -95,22 +117,26 @@ export async function signup(formData: FormData) {
     return { error: 'Phone number must be at least 10 characters.' }
   }
 
-  const { error: registerError } = await backendFetch<BackendUser>(
-    '/api/v1/auth/register',
-    {
-      method: 'POST',
-      body: JSON.stringify({
-        full_name,
-        email,
-        phone,
-        password,
-        role,
-      }),
-    }
-  )
+  const ipHeaders = await getForwardedIpHeaders()
+
+  const {
+    error: registerError,
+    status: regStatus,
+    retryAfterSeconds,
+  } = await backendFetch<BackendUser>('/api/v1/auth/register', {
+    method: 'POST',
+    headers: ipHeaders,
+    body: JSON.stringify({
+      full_name,
+      email,
+      phone,
+      password,
+      role,
+    }),
+  })
 
   if (registerError) {
-    return { error: registerError }
+    return { error: registerError, status: regStatus, retryAfterSeconds }
   }
 
   const loginBody = new URLSearchParams()
@@ -123,6 +149,7 @@ export async function signup(formData: FormData) {
       method: 'POST',
       headers: {
         'Content-Type': 'application/x-www-form-urlencoded',
+        ...ipHeaders,
       },
       body: loginBody,
     }

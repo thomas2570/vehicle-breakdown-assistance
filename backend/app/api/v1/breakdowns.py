@@ -1,4 +1,5 @@
 import hmac
+from datetime import datetime, timedelta
 
 from fastapi import (
     APIRouter,
@@ -6,6 +7,7 @@ from fastapi import (
     Header,
     HTTPException,
     Query,
+    Request,
     status,
 )
 from sqlalchemy import func
@@ -38,6 +40,7 @@ from app.security.dependencies import (
     normalize_phone,
     require_roles,
 )
+from app.security.rate_limit import enforce_rate_limit, get_client_ip
 from app.services.breakdown_service import (
     ALLOWED_STATUS_TRANSITIONS,
     assign_best_provider,
@@ -105,6 +108,15 @@ def sync_offline_outbox_breakdown(
     Re-synchronize a queued offline dead-zone breakdown request in FIFO order.
     Verifies the SHA-256 payload checksum and enforces idempotency by client_outbox_id.
     """
+    enforce_rate_limit(
+        db,
+        scope="sos_sync",
+        identifier=str(current_user.id),
+        max_requests=10,
+        window_seconds=300,
+        lockout_seconds=300,
+        detail_prefix="Too many offline sync requests",
+    )
     expected_digest = compute_outbox_checksum(
         client_outbox_id=payload.client_outbox_id,
         vehicle_id=payload.vehicle_id,
@@ -194,6 +206,15 @@ def create_breakdown_endpoint(
     Create a breakdown request for one of the
     authenticated user's vehicles.
     """
+    enforce_rate_limit(
+        db,
+        scope="sos_create",
+        identifier=str(current_user.id),
+        max_requests=8,
+        window_seconds=300,
+        lockout_seconds=300,
+        detail_prefix="Too many emergency requests in a short period",
+    )
 
     vehicle = get_user_vehicle(
         db=db,
@@ -205,6 +226,24 @@ def create_breakdown_endpoint(
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Vehicle not found",
+        )
+
+    recent_cutoff = datetime.utcnow() - timedelta(seconds=45)
+    dup_active = (
+        db.query(BreakdownRequest)
+        .filter(
+            BreakdownRequest.user_id == current_user.id,
+            BreakdownRequest.vehicle_id == breakdown_data.vehicle_id,
+            BreakdownRequest.problem_type == breakdown_data.problem_type.strip().upper(),
+            BreakdownRequest.status.in_(("PENDING", "SEARCHING", "PROVIDER_ASSIGNED")),
+            BreakdownRequest.created_at >= recent_cutoff,
+        )
+        .first()
+    )
+    if dup_active is not None:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="An active breakdown request for this vehicle was just submitted. Please check your dashboard.",
         )
 
     breakdown = create_breakdown(
@@ -225,6 +264,7 @@ def create_breakdown_endpoint(
     response_model=SmsDispatchResponse,
 )
 def sms_emergency_dispatch(
+    request: Request,
     payload: SmsDispatchRequest,
     x_sms_webhook_secret: str | None = Header(default=None),
     db: Session = Depends(get_db),
@@ -233,6 +273,15 @@ def sms_emergency_dispatch(
     Internal endpoint invoked by the Next.js /api/sms/webhook route to create
     and auto-assign a breakdown request sent via offline SMS.
     """
+    enforce_rate_limit(
+        db,
+        scope="sms_webhook",
+        identifier=get_client_ip(request),
+        max_requests=20,
+        window_seconds=300,
+        lockout_seconds=300,
+        detail_prefix="Too many SMS webhook dispatches",
+    )
     expected_secret = (
         settings.sms_webhook_secret or settings.jwt_secret_key or ""
     ).strip()

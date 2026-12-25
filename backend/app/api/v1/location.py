@@ -1,8 +1,9 @@
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Query, Request
 from sqlalchemy.orm import Session
 
 from app.database.dependencies import get_db
 from app.schemas.location import EnvironmentResponse, NearbyProviderResponse
+from app.security.rate_limit import enforce_rate_limit, get_client_ip
 from app.services.environment_detector import detect_environment
 from app.services.gistall_engine import (
     WEATHER_MULTIPLIERS,
@@ -24,6 +25,7 @@ router = APIRouter(
     response_model=EnvironmentResponse,
 )
 def detect_location_environment(
+    request: Request,
     latitude: float = Query(..., ge=-90, le=90),
     longitude: float = Query(..., ge=-180, le=180),
     road_env: str = Query(
@@ -34,12 +36,22 @@ def detect_location_environment(
         default="auto",
         pattern="^(auto|clear|rain|fog)$",
     ),
+    db: Session = Depends(get_db),
 ):
     """
     Auto-detect live road type (urban/motorway/remote) and weather (clear/rain/fog)
     for given GPS coordinates using free keyless Open-Meteo + OSM data with safe
     offline fallback.
     """
+    enforce_rate_limit(
+        db,
+        scope="loc_ip",
+        identifier=get_client_ip(request),
+        max_requests=90,
+        window_seconds=60,
+        lockout_seconds=60,
+        detail_prefix="Too many location lookup requests",
+    )
     ctx = detect_environment(
         latitude=latitude,
         longitude=longitude,
@@ -64,6 +76,7 @@ def detect_location_environment(
     response_model=list[NearbyProviderResponse],
 )
 def nearby_providers(
+    request: Request,
     latitude: float = Query(
         ...,
         ge=-90,
@@ -96,6 +109,15 @@ def nearby_providers(
     GISTALL 3-stage location search: Geohash-6 -> Haversine Top K=15 ->
     Time-aware A* ETA (with automatic weather & road sensing) + Bayesian S_i.
     """
+    enforce_rate_limit(
+        db,
+        scope="loc_ip",
+        identifier=get_client_ip(request),
+        max_requests=90,
+        window_seconds=60,
+        lockout_seconds=60,
+        detail_prefix="Too many nearby mechanic requests",
+    )
     ranked, latency_ms, env_ctx = dispatch_and_rank_providers(
         db=db,
         latitude=latitude,

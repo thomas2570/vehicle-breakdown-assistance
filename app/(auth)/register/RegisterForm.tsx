@@ -1,9 +1,9 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { signup } from '@/features/auth/actions'
 import Link from 'next/link'
-import { Eye, EyeOff } from 'lucide-react'
+import { Eye, EyeOff, ShieldAlert } from 'lucide-react'
 import type { ServiceType } from '@/lib/api/types'
 
 const SERVICE_TYPES: { value: ServiceType; label: string }[] = [
@@ -26,6 +26,16 @@ export function RegisterForm({
   const [loading, setLoading] = useState(false)
   const [showPassword, setShowPassword] = useState(false)
   const [coords, setCoords] = useState<{ lat: number; lng: number } | null>(null)
+  const [cooldown, setCooldown] = useState(0)
+  const submittingRef = useRef(false)
+
+  useEffect(() => {
+    if (cooldown <= 0) return
+    const timer = setInterval(() => {
+      setCooldown((prev) => (prev > 1 ? prev - 1 : 0))
+    }, 1000)
+    return () => clearInterval(timer)
+  }, [cooldown])
 
   const captureLocation = () => {
     if (!('geolocation' in navigator)) return
@@ -40,6 +50,8 @@ export function RegisterForm({
   }
 
   const handleSignup = async (formData: FormData) => {
+    if (loading || submittingRef.current || cooldown > 0) return
+    submittingRef.current = true
     setError(null)
     setLoading(true)
     try {
@@ -51,10 +63,17 @@ export function RegisterForm({
       formData.append('longitude', String(coords.lng))
     }
 
-    const res = await signup(formData)
-    if (res?.error) {
-      setError(res.error)
-      setLoading(false)
+    try {
+      const res = await signup(formData)
+      if (res?.error) {
+        setError(res.error)
+        if (res.status === 429 || res.retryAfterSeconds) {
+          setCooldown(Math.min(Math.max(res.retryAfterSeconds ?? 30, 5), 900))
+        }
+        setLoading(false)
+      }
+    } finally {
+      submittingRef.current = false
     }
   }
 
@@ -69,8 +88,24 @@ export function RegisterForm({
         </div>
 
         {error && (
-          <div className="p-3 text-sm text-red-500 bg-red-50 dark:bg-red-950/50 rounded-lg">
-            {error}
+          <div className="p-3 text-sm text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-950/50 border border-red-200 dark:border-red-900 rounded-lg flex items-start gap-2">
+            <ShieldAlert className="w-4 h-4 shrink-0 mt-0.5" />
+            <div>
+              <p>{error}</p>
+              {cooldown > 0 && (
+                <p className="text-xs font-medium mt-1">
+                  Rate-limit cooldown active: retry in {cooldown}s
+                </p>
+              )}
+              {error.toLowerCase().includes('already registered') && (
+                <p className="text-xs mt-1">
+                  Already have this account?{' '}
+                  <Link href="/login" className="font-semibold underline">
+                    Sign in instead →
+                  </Link>
+                </p>
+              )}
+            </div>
           </div>
         )}
 
@@ -222,10 +257,14 @@ export function RegisterForm({
 
           <button
             type="submit"
-            disabled={loading}
+            disabled={loading || cooldown > 0}
             className="inline-flex items-center justify-center whitespace-nowrap rounded-md text-sm font-medium ring-offset-white transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-950 focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 bg-zinc-900 text-zinc-50 hover:bg-zinc-900/90 dark:bg-zinc-50 dark:text-zinc-900 dark:hover:bg-zinc-50/90 h-10 px-4 py-2 w-full mt-2"
           >
-            {loading ? 'Creating Account...' : 'Sign Up'}
+            {cooldown > 0
+              ? `Locked (${cooldown}s)`
+              : loading
+                ? 'Creating Account...'
+                : 'Sign Up'}
           </button>
         </form>
 

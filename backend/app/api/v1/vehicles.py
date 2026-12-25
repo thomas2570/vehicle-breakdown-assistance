@@ -15,6 +15,7 @@ from app.schemas.vehicle import (
     VehicleUpdate,
 )
 from app.security.dependencies import get_current_user
+from app.security.rate_limit import enforce_rate_limit
 from app.services.vehicle_service import (
     create_vehicle,
     delete_vehicle,
@@ -44,6 +45,14 @@ def create_vehicle_endpoint(
     """
     Create a vehicle for the authenticated user.
     """
+    enforce_rate_limit(
+        db,
+        scope="vehicle_create",
+        identifier=str(current_user.id),
+        max_requests=10,
+        window_seconds=300,
+        detail_prefix="Too many vehicle additions in a short period",
+    )
 
     existing_vehicle = get_vehicle_by_registration(
         db,

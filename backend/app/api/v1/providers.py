@@ -19,6 +19,7 @@ from app.security.dependencies import (
     assert_provider_access,
     require_roles,
 )
+from app.security.rate_limit import enforce_rate_limit
 from app.services.payment_service import sync_geofence_for_provider
 from app.services.provider_service import (
     create_provider,
@@ -50,6 +51,14 @@ def create_provider_endpoint(
     """
     Create a roadside service provider.
     """
+    enforce_rate_limit(
+        db,
+        scope="provider_create",
+        identifier=str(current_user.id),
+        max_requests=5,
+        window_seconds=300,
+        detail_prefix="Too many workshop creation attempts",
+    )
     is_mechanic = (current_user.role or "").lower() == "mechanic"
     if is_mechanic and get_provider_for_user(db, current_user) is not None:
         raise HTTPException(

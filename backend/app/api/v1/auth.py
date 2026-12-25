@@ -1,5 +1,6 @@
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.security import OAuth2PasswordRequestForm
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.config import settings
@@ -11,6 +12,13 @@ from app.schemas.auth import (
 )
 from app.security.dependencies import get_current_user, require_roles
 from app.security.jwt import create_access_token
+from app.security.rate_limit import (
+    assert_not_locked,
+    clear_rate_limit,
+    enforce_rate_limit,
+    get_client_ip,
+    record_auth_failure,
+)
 from app.services.auth_service import (
     authenticate_user,
     create_user,
@@ -31,12 +39,41 @@ router = APIRouter(
     status_code=status.HTTP_201_CREATED,
 )
 def register(
+    request: Request,
     user_data: UserRegister,
     db: Session = Depends(get_db),
 ):
     """
-    Register a new user.
+    Register a new customer or mechanic account cleanly with strict rate limits.
     """
+    client_ip = get_client_ip(request)
+    enforce_rate_limit(
+        db,
+        scope="register_ip",
+        identifier=client_ip,
+        max_requests=5,
+        window_seconds=900,
+        lockout_seconds=900,
+        detail_prefix="Too many registration attempts from your network",
+    )
+    enforce_rate_limit(
+        db,
+        scope="register_email",
+        identifier=user_data.email,
+        max_requests=3,
+        window_seconds=900,
+        lockout_seconds=900,
+        detail_prefix="Too many registration attempts with this email address",
+    )
+    enforce_rate_limit(
+        db,
+        scope="register_phone",
+        identifier=user_data.phone,
+        max_requests=3,
+        window_seconds=900,
+        lockout_seconds=900,
+        detail_prefix="Too many registration attempts with this phone number",
+    )
 
     existing_email = get_user_by_email(
         db,
@@ -60,14 +97,21 @@ def register(
             detail="Phone number is already registered",
         )
 
-    user = create_user(
-        db=db,
-        full_name=user_data.full_name,
-        email=user_data.email,
-        phone=user_data.phone,
-        password=user_data.password,
-        role=user_data.role,
-    )
+    try:
+        user = create_user(
+            db=db,
+            full_name=user_data.full_name,
+            email=user_data.email,
+            phone=user_data.phone,
+            password=user_data.password,
+            role="mechanic" if user_data.role == "mechanic" else "customer",
+        )
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Email or phone number is already registered",
+        )
 
     return user
 
@@ -77,18 +121,31 @@ def register(
     response_model=TokenResponse,
 )
 def login(
+    request: Request,
     form_data: OAuth2PasswordRequestForm = Depends(),
     db: Session = Depends(get_db),
 ):
     """
-    Login using either email or phone number.
-
-    OAuth2 username field accepts:
-        - Email address
-        - Phone number
-
-    Password is the same for both methods.
+    Login using email or phone number with brute-force IP & account lockouts.
     """
+    client_ip = get_client_ip(request)
+    identifier = (form_data.username or "").strip().lower()
+
+    enforce_rate_limit(
+        db,
+        scope="login_ip",
+        identifier=client_ip,
+        max_requests=20,
+        window_seconds=300,
+        lockout_seconds=600,
+        detail_prefix="Too many login attempts from your network",
+    )
+    assert_not_locked(
+        db,
+        scope="login_acct",
+        identifier=identifier,
+        detail_prefix="Too many failed login attempts for this account",
+    )
 
     user = authenticate_user(
         db=db,
@@ -97,6 +154,15 @@ def login(
     )
 
     if user is None:
+        record_auth_failure(
+            db,
+            scope="login_acct",
+            identifier=identifier,
+            max_failures=5,
+            window_seconds=900,
+            lockout_seconds=900,
+            detail_prefix="Too many failed login attempts for this account",
+        )
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid email/phone or password",
@@ -104,6 +170,8 @@ def login(
                 "WWW-Authenticate": "Bearer",
             },
         )
+
+    clear_rate_limit(db, scope="login_acct", identifier=identifier)
 
     token = create_access_token(
         subject=str(user.id),

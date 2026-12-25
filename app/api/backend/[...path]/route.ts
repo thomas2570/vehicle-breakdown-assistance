@@ -40,6 +40,15 @@ async function proxyRequest(
     headers.set('Authorization', `Bearer ${token}`)
   }
 
+  const forwardedFor = request.headers.get('x-forwarded-for')
+  const realIp = request.headers.get('x-real-ip')
+  const clientIp =
+    forwardedFor?.split(',')[0]?.trim() || realIp?.trim() || ''
+  if (clientIp) {
+    headers.set('x-client-ip', clientIp)
+    headers.set('x-forwarded-for', forwardedFor || clientIp)
+  }
+
   const bypassSecret = process.env.VERCEL_AUTOMATION_BYPASS_SECRET?.trim()
   if (bypassSecret && baseUrl.startsWith('https://')) {
     headers.set('x-vercel-protection-bypass', bypassSecret)

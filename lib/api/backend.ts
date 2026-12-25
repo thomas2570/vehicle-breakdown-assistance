@@ -4,6 +4,7 @@ export interface ApiResult<T> {
   data: T | null
   error: string | null
   status: number
+  retryAfterSeconds?: number
 }
 
 export function extractErrorMessage(payload: unknown, fallback = 'Request failed'): string {
@@ -76,10 +77,13 @@ export async function backendFetch<T>(
     }
 
     if (!response.ok) {
+      const retryRaw = response.headers.get('retry-after')
+      const retryNum = retryRaw ? Number.parseInt(retryRaw, 10) : NaN
       return {
         data: null,
         error: extractErrorMessage(parsed, `Backend error (${response.status})`),
         status: response.status,
+        retryAfterSeconds: Number.isFinite(retryNum) && retryNum > 0 ? retryNum : undefined,
       }
     }
 

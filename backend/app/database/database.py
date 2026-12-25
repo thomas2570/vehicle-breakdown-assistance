@@ -200,8 +200,8 @@ def ensure_database_ready() -> None:
                         text(
                             "SELECT 1 FROM information_schema.columns "
                             "WHERE table_schema = :s "
-                            "AND table_name = 'breakdown_requests' "
-                            "AND column_name = 'privacy_anonymized_at' "
+                            "AND table_name = 'rate_limit_entries' "
+                            "AND column_name = 'locked_until' "
                             "LIMIT 1"
                         ),
                         {"s": ACTIVE_DB_SCHEMA},
