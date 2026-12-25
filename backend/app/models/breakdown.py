@@ -1,9 +1,11 @@
 from datetime import datetime
 
 from sqlalchemy import (
+    Boolean,
     DateTime,
     Float,
     ForeignKey,
+    Integer,
     String,
     Text,
 )
@@ -99,6 +101,55 @@ class BreakdownRequest(Base):
 
     dispatch_weather: Mapped[str | None] = mapped_column(
         String(20),
+        nullable=True,
+    )
+
+    arrival_distance_meters: Mapped[float | None] = mapped_column(
+        Float,
+        nullable=True,
+    )
+
+    arrival_verified: Mapped[bool] = mapped_column(
+        Boolean,
+        nullable=False,
+        default=False,
+        server_default="false",
+    )
+
+    payment_status: Mapped[str] = mapped_column(
+        String(20),
+        nullable=False,
+        default="NONE",
+        server_default="NONE",
+    )
+
+    quoted_amount: Mapped[float | None] = mapped_column(
+        Float,
+        nullable=True,
+    )
+
+    quote_notes: Mapped[str | None] = mapped_column(
+        String(300),
+        nullable=True,
+    )
+
+    escrow_token: Mapped[str | None] = mapped_column(
+        String(80),
+        nullable=True,
+    )
+
+    dispute_reason: Mapped[str | None] = mapped_column(
+        String(300),
+        nullable=True,
+    )
+
+    customer_rating: Mapped[int | None] = mapped_column(
+        Integer,
+        nullable=True,
+    )
+
+    customer_review: Mapped[str | None] = mapped_column(
+        String(400),
         nullable=True,
     )
 

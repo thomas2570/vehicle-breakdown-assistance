@@ -19,6 +19,7 @@ from app.security.dependencies import (
     assert_provider_access,
     require_roles,
 )
+from app.services.payment_service import sync_geofence_for_provider
 from app.services.provider_service import (
     create_provider,
     delete_provider,
@@ -202,11 +203,14 @@ def update_provider_endpoint(
             )
 
     try:
-        return update_provider(
+        updated = update_provider(
             db=db,
             provider=provider,
             update_data=update_data,
         )
+        if "latitude" in update_data or "longitude" in update_data:
+            sync_geofence_for_provider(db, updated)
+        return updated
 
     except IntegrityError:
         db.rollback()

@@ -272,5 +272,41 @@ def ensure_database_ready() -> None:
                         conn.execute(
                             text(f"ALTER TABLE breakdown_requests ADD COLUMN {env_col} VARCHAR(20) NULL")
                         )
+                if "arrival_distance_meters" not in breakdown_cols:
+                    conn.execute(
+                        text("ALTER TABLE breakdown_requests ADD COLUMN arrival_distance_meters FLOAT NULL")
+                    )
+                if "arrival_verified" not in breakdown_cols:
+                    conn.execute(
+                        text("ALTER TABLE breakdown_requests ADD COLUMN arrival_verified BOOLEAN NOT NULL DEFAULT FALSE")
+                    )
+                if "payment_status" not in breakdown_cols:
+                    conn.execute(
+                        text("ALTER TABLE breakdown_requests ADD COLUMN payment_status VARCHAR(20) NOT NULL DEFAULT 'NONE'")
+                    )
+                if "quoted_amount" not in breakdown_cols:
+                    conn.execute(
+                        text("ALTER TABLE breakdown_requests ADD COLUMN quoted_amount FLOAT NULL")
+                    )
+                if "quote_notes" not in breakdown_cols:
+                    conn.execute(
+                        text("ALTER TABLE breakdown_requests ADD COLUMN quote_notes VARCHAR(300) NULL")
+                    )
+                if "escrow_token" not in breakdown_cols:
+                    conn.execute(
+                        text("ALTER TABLE breakdown_requests ADD COLUMN escrow_token VARCHAR(80) NULL")
+                    )
+                if "dispute_reason" not in breakdown_cols:
+                    conn.execute(
+                        text("ALTER TABLE breakdown_requests ADD COLUMN dispute_reason VARCHAR(300) NULL")
+                    )
+                if "customer_rating" not in breakdown_cols:
+                    conn.execute(
+                        text("ALTER TABLE breakdown_requests ADD COLUMN customer_rating INTEGER NULL")
+                    )
+                if "customer_review" not in breakdown_cols:
+                    conn.execute(
+                        text("ALTER TABLE breakdown_requests ADD COLUMN customer_review VARCHAR(400) NULL")
+                    )
 
         _DB_INITIALIZED = True

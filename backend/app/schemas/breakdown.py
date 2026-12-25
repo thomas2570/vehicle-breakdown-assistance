@@ -15,6 +15,15 @@ class BreakdownStatus(str, Enum):
     CANCELLED = "CANCELLED"
 
 
+class PaymentStatus(str, Enum):
+    NONE = "NONE"
+    QUOTED = "QUOTED"
+    AUTHORIZED = "AUTHORIZED"
+    ARRIVED = "ARRIVED"
+    CAPTURED = "CAPTURED"
+    DISPUTED = "DISPUTED"
+
+
 class BreakdownCreate(BaseModel):
     """
     Data required to create a breakdown request.
@@ -74,6 +83,15 @@ class BreakdownResponse(BaseModel):
     dispatch_latency_ms: float | None = None
     dispatch_road_env: str | None = None
     dispatch_weather: str | None = None
+    arrival_distance_meters: float | None = None
+    arrival_verified: bool = False
+    payment_status: str = "NONE"
+    quoted_amount: float | None = None
+    quote_notes: str | None = None
+    escrow_token: str | None = None
+    dispute_reason: str | None = None
+    customer_rating: int | None = None
+    customer_review: str | None = None
     created_at: datetime
 
     model_config = ConfigDict(from_attributes=True)
@@ -94,6 +112,20 @@ class BreakdownDetailResponse(BreakdownResponse):
     provider_latitude: float | None = None
     provider_longitude: float | None = None
     provider_updated_at: datetime | None = None
+
+
+class QuoteCreateRequest(BaseModel):
+    amount: float = Field(gt=0, le=100000)
+    notes: str | None = Field(default=None, max_length=300)
+
+
+class DisputeCreateRequest(BaseModel):
+    reason: str = Field(min_length=4, max_length=300)
+
+
+class ServiceRatingRequest(BaseModel):
+    stars: int = Field(ge=1, le=5)
+    review: str | None = Field(default=None, max_length=400)
 
 
 class SmsDispatchRequest(BaseModel):

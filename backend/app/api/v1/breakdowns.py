@@ -23,6 +23,9 @@ from app.schemas.breakdown import (
     BreakdownResponse,
     BreakdownStatus,
     BreakdownStatusUpdate,
+    DisputeCreateRequest,
+    QuoteCreateRequest,
+    ServiceRatingRequest,
     SmsDispatchRequest,
     SmsDispatchResponse,
 )
@@ -49,6 +52,12 @@ from app.services.breakdown_service import (
 )
 from app.services.gistall_engine import apply_verified_job_rating
 from app.services.location_service import to_nearby_provider_responses
+from app.services.payment_service import (
+    GEOFENCE_RADIUS_METERS,
+    evaluate_quote_fairness,
+    issue_escrow_token,
+    sync_geofence_for_breakdown,
+)
 from app.services.provider_service import get_provider, get_provider_for_user
 from app.services.vehicle_service import get_user_vehicle
 
@@ -572,6 +581,11 @@ def provider_response(
                 detail="Provider cannot accept this breakdown",
             )
 
+        if breakdown.provider_id is not None:
+            prov_obj = get_provider(db, breakdown.provider_id)
+            if prov_obj is not None:
+                sync_geofence_for_breakdown(breakdown, prov_obj)
+
     elif data.action == AssignmentAction.REJECT:
         if breakdown.status != "PROVIDER_ASSIGNED":
             raise HTTPException(
@@ -605,7 +619,7 @@ def update_provider_breakdown_status(
 ):
     """
     Update the status of an assigned breakdown from the provider dashboard
-    (assigned mechanic owner or admin only).
+    (assigned mechanic owner or admin only). Enforces 50 m geofence on ARRIVED.
     """
 
     breakdown = (
@@ -646,14 +660,234 @@ def update_provider_breakdown_status(
             },
         )
 
+    if new_status == BreakdownStatus.ARRIVED:
+        dist_m = sync_geofence_for_breakdown(breakdown, assigned_provider)
+        if dist_m > GEOFENCE_RADIUS_METERS and (current_user.role or "").lower() != "admin":
+            db.commit()
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail=(
+                    f"Arrival verification requires being within {int(GEOFENCE_RADIUS_METERS)} m "
+                    f"of the breakdown location (currently {round(dist_m)} m away). "
+                    "Move closer or use 'Simulate Drive Step Closer'."
+                ),
+            )
+        breakdown.arrival_verified = True
+        if breakdown.payment_status == "AUTHORIZED":
+            breakdown.payment_status = "ARRIVED"
+
     updated = update_breakdown_status(
         db=db,
         breakdown=breakdown,
         new_status=new_status.value,
     )
-    if new_status == BreakdownStatus.COMPLETED:
-        apply_verified_job_rating(assigned_provider, normalized_rating=1.0)
-        db.commit()
-        db.refresh(assigned_provider)
-
     return updated
+
+
+@router.post(
+    "/{breakdown_id}/quote",
+    response_model=BreakdownDetailResponse,
+)
+def submit_service_quote(
+    breakdown_id: int,
+    payload: QuoteCreateRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_roles("mechanic", "admin")),
+):
+    """
+    Mechanic submits an upfront service quote guarded by 3-sigma regional outlier
+    price protection (GISTALL Section IV-D & IX-B).
+    """
+    breakdown = get_breakdown_by_id(db=db, breakdown_id=breakdown_id)
+    if breakdown is None or breakdown.provider is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Assigned breakdown not found",
+        )
+
+    assert_provider_access(db, breakdown.provider, current_user)
+
+    if breakdown.status in {"COMPLETED", "CANCELLED"}:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Cannot submit a quote for a closed request.",
+        )
+
+    if breakdown.payment_status not in {"NONE", "QUOTED"}:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=f"Quote cannot be modified once payment is {breakdown.payment_status}.",
+        )
+
+    is_fair, _median, max_allowed = evaluate_quote_fairness(
+        db=db,
+        problem_type=breakdown.problem_type,
+        proposed_amount=payload.amount,
+    )
+    if not is_fair:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail=(
+                f"Quoted amount ₹{round(payload.amount)} exceeds the fair regional ceiling "
+                f"of ₹{round(max_allowed)} for this service. Please enter an approved transparent rate."
+            ),
+        )
+
+    breakdown.quoted_amount = round(payload.amount, 2)
+    breakdown.quote_notes = payload.notes.strip() if payload.notes else None
+    breakdown.payment_status = "QUOTED"
+    db.commit()
+    db.refresh(breakdown)
+    return to_breakdown_detail(breakdown)
+
+
+@router.post(
+    "/{breakdown_id}/authorize-payment",
+    response_model=BreakdownDetailResponse,
+)
+def authorize_escrow_payment(
+    breakdown_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """
+    Customer authorizes a protected escrow hold for the mechanic's quote.
+    Funds stay locked until geofenced arrival AND confirmed repair completion.
+    """
+    breakdown = _get_customer_or_admin_breakdown(
+        db=db,
+        breakdown_id=breakdown_id,
+        current_user=current_user,
+    )
+
+    if breakdown.payment_status != "QUOTED" or breakdown.quoted_amount is None:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="No active quote is waiting for authorization.",
+        )
+
+    breakdown.escrow_token = issue_escrow_token()
+    breakdown.payment_status = "ARRIVED" if breakdown.arrival_verified else "AUTHORIZED"
+    db.commit()
+    db.refresh(breakdown)
+    return to_breakdown_detail(breakdown)
+
+
+@router.post(
+    "/{breakdown_id}/capture-payment",
+    response_model=BreakdownDetailResponse,
+)
+def capture_escrow_payment(
+    breakdown_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """
+    Customer confirms repair completion and releases locked escrow funds.
+    Requires both COMPLETED job status and verified 50 m geofence arrival.
+    """
+    breakdown = _get_customer_or_admin_breakdown(
+        db=db,
+        breakdown_id=breakdown_id,
+        current_user=current_user,
+    )
+
+    if breakdown.status != "COMPLETED":
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Payment can only be released after the mechanic marks the repair completed.",
+        )
+
+    if not breakdown.arrival_verified:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Cannot release payment without verified mechanic arrival within 50 m.",
+        )
+
+    if breakdown.payment_status not in {"AUTHORIZED", "ARRIVED"}:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=f"Payment cannot be captured from state '{breakdown.payment_status}'.",
+        )
+
+    breakdown.payment_status = "CAPTURED"
+    db.commit()
+    db.refresh(breakdown)
+    return to_breakdown_detail(breakdown)
+
+
+@router.post(
+    "/{breakdown_id}/dispute-payment",
+    response_model=BreakdownDetailResponse,
+)
+def dispute_payment(
+    breakdown_id: int,
+    payload: DisputeCreateRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """
+    Customer opens a protected billing or service dispute, freezing escrow release.
+    """
+    breakdown = _get_customer_or_admin_breakdown(
+        db=db,
+        breakdown_id=breakdown_id,
+        current_user=current_user,
+    )
+
+    if breakdown.payment_status not in {"QUOTED", "AUTHORIZED", "ARRIVED", "CAPTURED"}:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="There is no active quote or payment to dispute.",
+        )
+
+    breakdown.payment_status = "DISPUTED"
+    breakdown.dispute_reason = payload.reason.strip()
+    db.commit()
+    db.refresh(breakdown)
+    return to_breakdown_detail(breakdown)
+
+
+@router.post(
+    "/{breakdown_id}/rate",
+    response_model=BreakdownDetailResponse,
+)
+def rate_completed_service(
+    breakdown_id: int,
+    payload: ServiceRatingRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """
+    Customer submits a verified post-service star rating (1-5), updating the
+    mechanic's time-decayed Laplace-smoothed Bayesian reliability score.
+    """
+    breakdown = _get_customer_or_admin_breakdown(
+        db=db,
+        breakdown_id=breakdown_id,
+        current_user=current_user,
+    )
+
+    if breakdown.status != "COMPLETED" or breakdown.provider is None:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Service can only be rated once completed by an assigned mechanic.",
+        )
+
+    if breakdown.customer_rating is not None:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="You have already rated this service.",
+        )
+
+    breakdown.customer_rating = payload.stars
+    breakdown.customer_review = payload.review.strip() if payload.review else None
+
+    apply_verified_job_rating(
+        breakdown.provider,
+        normalized_rating=payload.stars / 5.0,
+    )
+
+    db.commit()
+    db.refresh(breakdown)
+    return to_breakdown_detail(breakdown)
