@@ -18,6 +18,7 @@ import Link from 'next/link'
 export default async function AdminDashboard() {
   const session = await getSession()
   if (!session) redirect('/login')
+  if (session.role !== 'admin') redirect(`/${session.role}/dashboard`)
 
   const [{ data: users }, { data: providers }, { data: breakdowns }] = await Promise.all([
     backendFetch<BackendUser[]>('/api/v1/auth/users', { token: session.token }),

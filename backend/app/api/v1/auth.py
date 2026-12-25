@@ -2,6 +2,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy.orm import Session
 
+from app.config import settings
 from app.database.dependencies import get_db
 from app.schemas.auth import (
     TokenResponse,
@@ -123,7 +124,22 @@ def get_me(
 ):
     """
     Return the currently authenticated user.
+    If ADMIN_EMAIL is configured, only that exact email retains admin role.
     """
+    configured_admin = (settings.admin_email or "").strip().lower()
+    if (
+        configured_admin
+        and (current_user.role or "").lower() == "admin"
+        and (current_user.email or "").strip().lower() != configured_admin
+    ):
+        return UserResponse(
+            id=current_user.id,
+            full_name=current_user.full_name,
+            email=current_user.email,
+            phone=current_user.phone,
+            role="customer",
+            created_at=current_user.created_at,
+        )
 
     return current_user
 

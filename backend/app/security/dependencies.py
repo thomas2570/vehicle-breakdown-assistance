@@ -4,6 +4,7 @@ from fastapi.security import OAuth2PasswordBearer
 from jose import JWTError
 from sqlalchemy.orm import Session
 
+from app.config import settings
 from app.database.dependencies import get_db
 from app.models.provider import Provider
 from app.models.user import User
@@ -78,6 +79,13 @@ def require_roles(*allowed_roles: str):
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail=f"Insufficient permissions for role '{role}'.",
             )
+        if role == "admin":
+            configured_admin = (settings.admin_email or "").strip().lower()
+            if configured_admin and (current_user.email or "").strip().lower() != configured_admin:
+                raise HTTPException(
+                    status_code=status.HTTP_403_FORBIDDEN,
+                    detail="Admin panel access is restricted exclusively to the authorized Admin account.",
+                )
         return current_user
 
     return _checker

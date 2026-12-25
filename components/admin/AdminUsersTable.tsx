@@ -252,7 +252,7 @@ export function AdminUsersTable({
                           : '—'}
                       </TableCell>
                       <TableCell className="text-right">
-                        {isSelf ? (
+                        {isSelf || (user.role || '').toLowerCase() === 'admin' ? (
                           <span className="text-xs text-muted-foreground">Protected</span>
                         ) : (
                           <div className="flex items-center justify-end gap-2">
@@ -267,7 +267,6 @@ export function AdminUsersTable({
                             >
                               <option value="customer">Customer</option>
                               <option value="mechanic">Mechanic</option>
-                              <option value="admin">Admin</option>
                             </select>
 
                             {isConfirming ? (

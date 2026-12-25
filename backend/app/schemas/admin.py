@@ -82,7 +82,7 @@ class PrivacyCleanupResponse(BaseModel):
 
 
 class AdminUserRoleUpdate(BaseModel):
-    role: Literal["customer", "mechanic", "admin"]
+    role: Literal["customer", "mechanic"]
 
 
 class AdminDisputeResolutionRequest(BaseModel):

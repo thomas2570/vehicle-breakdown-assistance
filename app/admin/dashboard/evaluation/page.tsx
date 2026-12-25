@@ -7,6 +7,7 @@ import { EvaluationDashboardClient } from '@/components/admin/EvaluationDashboar
 export default async function AdminEvaluationPage() {
   const session = await getSession()
   if (!session) redirect('/login')
+  if (session.role !== 'admin') redirect(`/${session.role}/dashboard`)
 
   const { data, error } = await backendFetch<AdminEvaluationResponse>(
     '/api/v1/admin/evaluation?sample_size=250',

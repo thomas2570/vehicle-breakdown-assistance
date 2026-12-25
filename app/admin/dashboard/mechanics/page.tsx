@@ -7,6 +7,7 @@ import { AdminMechanicsClient } from '@/components/admin/AdminMechanicsClient'
 export default async function AdminMechanicsPage() {
   const session = await getSession()
   if (!session) redirect('/login')
+  if (session.role !== 'admin') redirect(`/${session.role}/dashboard`)
 
   const { data: providers } = await backendFetch<Provider[]>('/api/v1/providers', {
     token: session.token,

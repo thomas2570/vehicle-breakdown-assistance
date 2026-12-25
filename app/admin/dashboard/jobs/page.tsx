@@ -7,6 +7,7 @@ import { AdminJobsClient } from '@/components/admin/AdminJobsClient'
 export default async function AdminJobsPage() {
   const session = await getSession()
   if (!session) redirect('/login')
+  if (session.role !== 'admin') redirect(`/${session.role}/dashboard`)
 
   const { data: jobs } = await backendFetch<BreakdownRequest[]>('/api/v1/breakdowns/all', {
     token: session.token,
