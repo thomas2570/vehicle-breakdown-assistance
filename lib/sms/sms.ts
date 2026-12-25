@@ -22,8 +22,9 @@ export async function sendSMS(to: string, message: string) {
 
     console.log(`[SMS] Sent to ${to} with SID ${response.sid}`);
     return { success: true, messageSid: response.sid };
-  } catch (error: any) {
-    console.error(`[SMS Error] Failed to send SMS to ${to}:`, error.message);
-    return { success: false, error: error.message };
+  } catch (error: unknown) {
+    const message = error instanceof Error ? error.message : 'Unknown SMS error';
+    console.error(`[SMS Error] Failed to send SMS to ${to}:`, message);
+    return { success: false, error: message };
   }
 }

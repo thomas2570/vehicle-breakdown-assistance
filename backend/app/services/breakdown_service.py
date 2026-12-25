@@ -125,6 +125,26 @@ def get_user_breakdown(
     )
 
 
+def get_breakdown_by_id(
+    db: Session,
+    breakdown_id: int,
+) -> BreakdownRequest | None:
+    """
+    Return one breakdown with customer, vehicle, and provider loaded.
+    """
+
+    return (
+        db.query(BreakdownRequest)
+        .options(
+            joinedload(BreakdownRequest.user),
+            joinedload(BreakdownRequest.vehicle),
+            joinedload(BreakdownRequest.provider),
+        )
+        .filter(BreakdownRequest.id == breakdown_id)
+        .first()
+    )
+
+
 def get_all_breakdowns(db: Session) -> list[BreakdownRequest]:
     """
     Return all breakdown requests for admin monitoring.

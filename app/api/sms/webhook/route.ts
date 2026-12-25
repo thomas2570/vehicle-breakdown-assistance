@@ -1,180 +1,125 @@
-import { NextResponse } from 'next/server'
-import { createClient } from '@supabase/supabase-js'
+import { NextRequest, NextResponse } from 'next/server'
+import twilio from 'twilio'
+import { backendFetch } from '@/lib/api/backend'
 import { sendSMS } from '@/lib/sms/sms'
 
-// Use the Service Role Key for this backend-only route so we bypass RLS
-// Normally you'd store these in .env.local
-const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!
-const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY!
+interface SmsDispatchResult {
+  success: boolean
+  reason?: string | null
+  message: string
+  breakdown_id?: number | null
+  status?: string | null
+  customer_name?: string | null
+  assigned_provider_name?: string | null
+  assigned_provider_phone?: string | null
+}
 
-export async function POST(req: Request) {
+function resolvePublicRequestUrl(req: NextRequest): string {
+  const host = req.headers.get('x-forwarded-host') || req.headers.get('host')
+  if (!host) return req.url
+  const proto = req.headers.get('x-forwarded-proto') || 'https'
+  return `${proto}://${host}${req.nextUrl.pathname}${req.nextUrl.search}`
+}
+
+export async function POST(req: NextRequest) {
   try {
-    // Twilio sends data as form-urlencoded by default
-    const text = await req.text()
-    const params = new URLSearchParams(text)
-    
-    const fromNumber = params.get('From')
+    const rawBody = await req.text()
+    const params = new URLSearchParams(rawBody)
+    const paramsObj = Object.fromEntries(params.entries())
+
+    // Verify request authenticity via Twilio signature or configured shared webhook secret
+    const authToken = process.env.TWILIO_AUTH_TOKEN?.trim()
+    const configuredSecret =
+      process.env.SMS_WEBHOOK_SECRET?.trim() || process.env.JWT_SECRET_KEY?.trim()
+    const providedSecret = req.headers.get('x-sms-webhook-secret')?.trim()
+    const twilioSignature = req.headers.get('x-twilio-signature')?.trim()
+
+    if (authToken && authToken !== 'MOCK_AUTH_TOKEN') {
+      const validTwilio =
+        Boolean(twilioSignature) &&
+        twilio.validateRequest(authToken, twilioSignature!, resolvePublicRequestUrl(req), paramsObj)
+      const validSecret = Boolean(configuredSecret && providedSecret === configuredSecret)
+      if (!validTwilio && !validSecret) {
+        return NextResponse.json({ error: 'Invalid Twilio signature' }, { status: 401 })
+      }
+    } else if (process.env.NODE_ENV === 'production') {
+      if (!configuredSecret || providedSecret !== configuredSecret) {
+        return NextResponse.json(
+          { error: 'Unauthorized SMS webhook invocation in production' },
+          { status: 401 }
+        )
+      }
+    }
+
+    const fromNumber = params.get('From')?.trim()
     const body = params.get('Body')?.trim()
 
     if (!fromNumber || !body) {
       return NextResponse.json({ error: 'Missing From or Body' }, { status: 400 })
     }
 
-    console.log(`[SMS Webhook] Received from ${fromNumber}: ${body}`)
-
-    // Clean up the fromNumber (Twilio usually sends E.164 e.g. +1234567890)
-    // In our DB, phone might be formatted differently, but we assume exact match for now.
-    const supabase = createClient(supabaseUrl, supabaseServiceKey)
-
-    // 1. Validate the user exists
-    const { data: profile, error: profileErr } = await supabase
-      .from('profiles')
-      .select('id, full_name, role')
-      .eq('phone', fromNumber)
-      .single()
-
-    if (profileErr || !profile) {
-      const msg = "Unregistered number. Please register at our website first to use the Offline SMS Emergency System."
-      await logSms(supabase, null, fromNumber, body, 'failed', msg)
-      await sendSMS(fromNumber, msg)
-      return NextResponse.json({ success: false, reason: 'unregistered_number' })
-    }
-
-    // 2. Parse the command
     // Expected format: HELP <REG_NO> <LAT>,<LNG> <PROBLEM_TYPE>
-    // Example: HELP MH01AB1234 19.0760,72.8777 flat_tyre
     const parts = body.split(/\s+/)
-    
-    if (parts[0].toUpperCase() !== 'HELP') {
-      const msg = "Invalid command. Send: HELP <REG_NO> <LAT>,<LNG> <PROBLEM_TYPE>"
-      await logSms(supabase, profile.id, fromNumber, body, 'failed', msg)
-      await sendSMS(fromNumber, msg)
-      return NextResponse.json({ success: false, reason: 'invalid_command' })
-    }
-
-    if (parts.length < 4) {
-      const msg = "Incomplete message. Format: HELP <REG_NO> <LAT>,<LNG> <PROBLEM_TYPE>"
-      await logSms(supabase, profile.id, fromNumber, body, 'failed', msg)
-      await sendSMS(fromNumber, msg)
-      return NextResponse.json({ success: false, reason: 'incomplete_message' })
+    if (parts[0]?.toUpperCase() !== 'HELP' || parts.length < 4) {
+      const usageMsg = 'Invalid format. Send: HELP <REG_NO> <LAT>,<LNG> <PROBLEM_TYPE>'
+      await sendSMS(fromNumber, usageMsg)
+      return NextResponse.json({ success: false, reason: 'invalid_format' })
     }
 
     const regNo = parts[1]
     const coords = parts[2].split(',')
-    const problemType = parts.slice(3).join('_').toLowerCase()
+    const problemType = parts.slice(3).join('_').toUpperCase()
 
-    if (coords.length !== 2) {
-      const msg = "Invalid coordinates. Format: <LAT>,<LNG>"
-      await logSms(supabase, profile.id, fromNumber, body, 'failed', msg)
-      await sendSMS(fromNumber, msg)
+    const lat = coords.length === 2 ? parseFloat(coords[0]) : NaN
+    const lng = coords.length === 2 ? parseFloat(coords[1]) : NaN
+
+    if (!Number.isFinite(lat) || !Number.isFinite(lng) || lat < -90 || lat > 90 || lng < -180 || lng > 180) {
+      await sendSMS(fromNumber, 'Invalid GPS coordinates. Format: <LAT>,<LNG>')
       return NextResponse.json({ success: false, reason: 'invalid_coordinates' })
     }
 
-    const lat = parseFloat(coords[0])
-    const lng = parseFloat(coords[1])
-
-    if (isNaN(lat) || isNaN(lng)) {
-      const msg = "Invalid coordinates. Must be numbers."
-      await logSms(supabase, profile.id, fromNumber, body, 'failed', msg)
-      await sendSMS(fromNumber, msg)
-      return NextResponse.json({ success: false, reason: 'invalid_coordinates_nan' })
+    if (!configuredSecret) {
+      return NextResponse.json(
+        { error: 'SMS_WEBHOOK_SECRET or JWT_SECRET_KEY is not configured' },
+        { status: 503 }
+      )
     }
 
-    // 3. Verify vehicle
-    const { data: vehicle, error: vehicleErr } = await supabase
-      .from('vehicles')
-      .select('id')
-      .eq('owner_id', profile.id)
-      .eq('registration_number', regNo)
-      .single()
+    const { data, error, status } = await backendFetch<SmsDispatchResult>(
+      '/api/v1/breakdowns/sms-dispatch',
+      {
+        method: 'POST',
+        requestOrigin: req.nextUrl.origin,
+        headers: {
+          'x-sms-webhook-secret': configuredSecret,
+        },
+        body: JSON.stringify({
+          from_phone: fromNumber,
+          registration_number: regNo,
+          latitude: lat,
+          longitude: lng,
+          problem_type: problemType,
+        }),
+      }
+    )
 
-    if (vehicleErr || !vehicle) {
-      const msg = `Vehicle ${regNo} not found in your account.`
-      await logSms(supabase, profile.id, fromNumber, body, 'failed', msg)
-      await sendSMS(fromNumber, msg)
-      return NextResponse.json({ success: false, reason: 'vehicle_not_found' })
+    if (error || !data) {
+      return NextResponse.json(
+        { success: false, error: error || 'Failed to dispatch SMS request' },
+        { status: status || 502 }
+      )
     }
 
-    // 4. Find nearest mechanic (Auto-assignment)
-    let assignedMechanicId = null
-    let mechanicName = null
-    let mechanicPhone = null
+    await sendSMS(fromNumber, data.message)
 
-    const { data: mechanics, error: mechErr } = await supabase.rpc('get_nearby_mechanics', {
-      p_lat: lat,
-      p_lng: lng,
-      p_radius_km: 50
-    })
-
-    if (!mechErr && mechanics && mechanics.length > 0) {
-      // Pick the closest one
-      assignedMechanicId = mechanics[0].id
-      mechanicName = mechanics[0].shop_name
-      mechanicPhone = mechanics[0].phone
+    if (data.success && data.assigned_provider_phone) {
+      const mechMsg = `URGENT (Offline SMS): Breakdown #${data.breakdown_id} assigned to you. Customer: ${data.customer_name || 'Driver'}, Phone: ${fromNumber}, Issue: ${problemType}, GPS: ${lat},${lng}`
+      await sendSMS(data.assigned_provider_phone, mechMsg)
     }
 
-    // 5. Create the Breakdown Request
-    const { data: newRequest, error: reqErr } = await supabase
-      .from('breakdown_requests')
-      .insert({
-        customer_id: profile.id,
-        vehicle_id: vehicle.id,
-        mechanic_id: assignedMechanicId,
-        problem_type: problemType,
-        lat,
-        lng,
-        status: assignedMechanicId ? 'accepted' : 'pending',
-        description: 'Created via Offline SMS'
-      })
-      .select('id')
-      .single()
-
-    if (reqErr || !newRequest) {
-      const msg = "Failed to create request due to a system error. Please try again."
-      await logSms(supabase, profile.id, fromNumber, body, 'failed', msg)
-      await sendSMS(fromNumber, msg)
-      return NextResponse.json({ success: false, reason: 'request_creation_failed' })
-    }
-
-    // 6. Send success response back to customer
-    let successMsg = `Request #${newRequest.id.substring(0, 5)} received.`
-    if (assignedMechanicId) {
-      successMsg += ` Mechanic assigned: ${mechanicName}. They are en route.`
-    } else {
-      successMsg += ` Searching for nearby mechanics... We will update you shortly.`
-    }
-
-    await logSms(supabase, profile.id, fromNumber, body, 'processed', successMsg)
-    await sendSMS(fromNumber, successMsg)
-    
-    // Optionally text the mechanic if auto-assigned
-    if (assignedMechanicId && mechanicPhone) {
-      const mechMsg = `URGENT (Offline SMS): New breakdown assigned to you. Customer: ${profile.full_name}, Phone: ${fromNumber}, Issue: ${problemType}, Location: ${lat},${lng}`
-      await sendSMS(mechanicPhone, mechMsg)
-    }
-
-    // Return TwiML or JSON. Since we're using REST API to send replies, we can just return 200 OK.
-    return NextResponse.json({ success: true })
-
-  } catch (err: any) {
+    return NextResponse.json(data, { status: 200 })
+  } catch (err) {
     console.error('[SMS Webhook Error]', err)
     return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 })
   }
-}
-
-async function logSms(
-  supabase: any,
-  userId: string | null,
-  phoneNumber: string,
-  messageBody: string,
-  status: 'processed' | 'failed',
-  errorMessage?: string
-) {
-  await supabase.from('offline_sms_logs').insert({
-    user_id: userId,
-    phone_number: phoneNumber,
-    message_body: messageBody,
-    status,
-    error_message: errorMessage
-  })
 }

@@ -1,28 +1,39 @@
+import hmac
+
 from fastapi import (
-    APIRouter,Query,
+    APIRouter,
     Depends,
+    Header,
     HTTPException,
+    Query,
     status,
 )
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 
+from app.config import settings
 from app.database.dependencies import get_db
-
-from app.models.user import User
 from app.models.breakdown import BreakdownRequest
-
-from app.schemas.location import NearbyProviderResponse
+from app.models.user import User
+from app.models.vehicle import Vehicle
+from app.schemas.assignment import AssignmentAction, AssignmentActionRequest
 from app.schemas.breakdown import (
     BreakdownCreate,
     BreakdownDetailResponse,
     BreakdownResponse,
     BreakdownStatus,
     BreakdownStatusUpdate,
+    SmsDispatchRequest,
+    SmsDispatchResponse,
 )
-from app.schemas.assignment import AssignmentAction,AssignmentActionRequest
-
-from app.security.dependencies import get_current_user
-
+from app.schemas.location import NearbyProviderResponse
+from app.security.dependencies import (
+    assert_provider_access,
+    get_current_user,
+    is_provider_owned_by_user,
+    normalize_phone,
+    require_roles,
+)
 from app.services.breakdown_service import (
     ALLOWED_STATUS_TRANSITIONS,
     assign_best_provider,
@@ -30,18 +41,41 @@ from app.services.breakdown_service import (
     delete_breakdown,
     find_nearby_providers_for_breakdown,
     get_all_breakdowns,
+    get_breakdown_by_id,
     get_provider_breakdowns,
-    get_user_breakdown,
     get_user_breakdowns,
     to_breakdown_detail,
     update_breakdown_status,
 )
+from app.services.provider_service import get_provider, get_provider_for_user
 from app.services.vehicle_service import get_user_vehicle
 
 router = APIRouter(
     prefix="/breakdowns",
     tags=["Breakdowns"],
 )
+
+
+def _get_customer_or_admin_breakdown(
+    db: Session,
+    breakdown_id: int,
+    current_user: User,
+) -> BreakdownRequest:
+    breakdown = get_breakdown_by_id(db=db, breakdown_id=breakdown_id)
+    if breakdown is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Breakdown request not found",
+        )
+    if (
+        (current_user.role or "").lower() != "admin"
+        and breakdown.user_id != current_user.id
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Breakdown request not found",
+        )
+    return breakdown
 
 
 @router.post(
@@ -84,6 +118,118 @@ def create_breakdown_endpoint(
     return breakdown
 
 
+@router.post(
+    "/sms-dispatch",
+    response_model=SmsDispatchResponse,
+)
+def sms_emergency_dispatch(
+    payload: SmsDispatchRequest,
+    x_sms_webhook_secret: str | None = Header(default=None),
+    db: Session = Depends(get_db),
+):
+    """
+    Internal endpoint invoked by the Next.js /api/sms/webhook route to create
+    and auto-assign a breakdown request sent via offline SMS.
+    """
+    expected_secret = (
+        settings.sms_webhook_secret or settings.jwt_secret_key or ""
+    ).strip()
+    if not expected_secret:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Webhook secret is not configured on the server.",
+        )
+
+    if not x_sms_webhook_secret or not hmac.compare_digest(
+        x_sms_webhook_secret.strip(), expected_secret
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid webhook secret",
+        )
+
+    norm_from = normalize_phone(payload.from_phone)
+    user = None
+    for candidate in db.query(User).all():
+        cand_phone = normalize_phone(candidate.phone)
+        if cand_phone and (
+            cand_phone == norm_from
+            or (
+                len(cand_phone) >= 10
+                and len(norm_from) >= 10
+                and cand_phone[-10:] == norm_from[-10:]
+            )
+        ):
+            user = candidate
+            break
+
+    if user is None:
+        return SmsDispatchResponse(
+            success=False,
+            reason="unregistered_number",
+            message="Unregistered number. Please register on RescueRoad first to use Offline SMS Dispatch.",
+        )
+
+    reg_clean = payload.registration_number.strip().upper()
+    vehicle = (
+        db.query(Vehicle)
+        .filter(
+            Vehicle.user_id == user.id,
+            func.upper(Vehicle.registration_number) == reg_clean,
+        )
+        .first()
+    )
+
+    if vehicle is None:
+        return SmsDispatchResponse(
+            success=False,
+            reason="vehicle_not_found",
+            customer_name=user.full_name,
+            message=f"Vehicle {reg_clean} was not found in your registered garage.",
+        )
+
+    breakdown = create_breakdown(
+        db=db,
+        user_id=user.id,
+        vehicle_id=vehicle.id,
+        problem_type=payload.problem_type.strip().upper(),
+        description="Created via Offline SMS Emergency Gateway",
+        latitude=payload.latitude,
+        longitude=payload.longitude,
+    )
+    breakdown = update_breakdown_status(db=db, breakdown=breakdown, new_status="SEARCHING")
+
+    assigned_provider_name = None
+    assigned_provider_phone = None
+    try:
+        breakdown, provider, _dist, _score = assign_best_provider(
+            db=db,
+            breakdown=breakdown,
+            radius_km=50.0,
+        )
+        assigned_provider_name = provider.business_name
+        assigned_provider_phone = provider.phone
+        msg = (
+            f"RescueRoad Alert: Request #{breakdown.id} created via Offline SMS. "
+            f"Assigned to {provider.business_name} ({provider.phone})."
+        )
+    except HTTPException:
+        msg = (
+            f"RescueRoad Alert: Request #{breakdown.id} received via Offline SMS. "
+            f"Searching for the nearest available mechanic now."
+        )
+
+    return SmsDispatchResponse(
+        success=True,
+        breakdown_id=breakdown.id,
+        status=BreakdownStatus(breakdown.status.upper()),
+        customer_name=user.full_name,
+        assigned_provider_name=assigned_provider_name,
+        assigned_provider_phone=assigned_provider_phone,
+        message=msg,
+    )
+
+
 @router.get(
     "",
     response_model=list[BreakdownDetailResponse],
@@ -110,10 +256,10 @@ def get_my_breakdowns(
 )
 def list_all_breakdowns(
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_roles("admin")),
 ):
     """
-    Return all breakdown requests across the platform (for admin dashboard).
+    Return all breakdown requests across the platform (admin only).
     """
 
     return [to_breakdown_detail(item) for item in get_all_breakdowns(db)]
@@ -126,11 +272,19 @@ def list_all_breakdowns(
 def list_provider_breakdowns(
     provider_id: int,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_roles("mechanic", "admin")),
 ):
     """
-    Return breakdowns assigned to a provider plus open pending/searching requests.
+    Return breakdowns assigned to a provider plus open pending/searching requests
+    (admin or owning mechanic only).
     """
+    provider = get_provider(db, provider_id)
+    if provider is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Provider not found",
+        )
+    assert_provider_access(db, provider, current_user)
 
     return [
         to_breakdown_detail(item)
@@ -148,16 +302,24 @@ def get_breakdown(
     current_user: User = Depends(get_current_user),
 ):
     """
-    Get one breakdown belonging to the authenticated user or assigned provider.
+    Get one breakdown belonging to the authenticated customer, assigned mechanic, or admin.
     """
+    breakdown = get_breakdown_by_id(db=db, breakdown_id=breakdown_id)
+    if breakdown is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Breakdown request not found",
+        )
 
-    breakdown = get_user_breakdown(
-        db=db,
-        user_id=current_user.id,
-        breakdown_id=breakdown_id,
+    role = (current_user.role or "customer").lower()
+    is_owner = breakdown.user_id == current_user.id
+    is_assigned_mechanic = (
+        role == "mechanic"
+        and breakdown.provider is not None
+        and is_provider_owned_by_user(db, breakdown.provider, current_user)
     )
 
-    if breakdown is None:
+    if role != "admin" and not is_owner and not is_assigned_mechanic:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Breakdown request not found",
@@ -177,23 +339,17 @@ def update_status(
     current_user: User = Depends(get_current_user),
 ):
     """
-    Update the status of a breakdown request.
+    Update the status of a breakdown request (customer owner or admin).
     """
 
-    breakdown = get_user_breakdown(
+    breakdown = _get_customer_or_admin_breakdown(
         db=db,
-        user_id=current_user.id,
         breakdown_id=breakdown_id,
+        current_user=current_user,
     )
 
-    if breakdown is None:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Breakdown request not found",
-        )
-
     current_status = BreakdownStatus(
-        breakdown.status
+        breakdown.status.upper()
     )
 
     new_status = status_data.status
@@ -235,23 +391,14 @@ def cancel_breakdown(
     current_user: User = Depends(get_current_user),
 ):
     """
-    Cancel/delete a breakdown request.
-
-    Only PENDING, SEARCHING, PROVIDER_ASSIGNED,
-    and PROVIDER_EN_ROUTE requests can be cancelled.
+    Cancel/delete a breakdown request (customer owner or admin).
     """
 
-    breakdown = get_user_breakdown(
+    breakdown = _get_customer_or_admin_breakdown(
         db=db,
-        user_id=current_user.id,
         breakdown_id=breakdown_id,
+        current_user=current_user,
     )
-
-    if breakdown is None:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Breakdown request not found",
-        )
 
     if BreakdownStatus.CANCELLED not in ALLOWED_STATUS_TRANSITIONS.get(
         BreakdownStatus(breakdown.status.upper()),
@@ -272,6 +419,7 @@ def cancel_breakdown(
 
     return None
 
+
 @router.get(
     "/{breakdown_id}/nearby-providers",
     response_model=list[NearbyProviderResponse],
@@ -284,22 +432,13 @@ def nearby_providers_for_breakdown(
         le=100,
     ),
     db: Session = Depends(get_db),
-    current_user=Depends(get_current_user),
+    current_user: User = Depends(get_current_user),
 ):
-    breakdown = (
-        db.query(BreakdownRequest)
-        .filter(
-            BreakdownRequest.id == breakdown_id,
-            BreakdownRequest.user_id == current_user.id ,
-        )
-        .first()
+    breakdown = _get_customer_or_admin_breakdown(
+        db=db,
+        breakdown_id=breakdown_id,
+        current_user=current_user,
     )
-
-    if breakdown is None:
-        raise HTTPException(
-            status_code=404,
-            detail="Breakdown not found",
-        )
 
     results = find_nearby_providers_for_breakdown(
         db=db,
@@ -326,7 +465,8 @@ def nearby_providers_for_breakdown(
         )
         for provider, distance, score in results
     ]
-    
+
+
 @router.post(
     "/{breakdown_id}/assign-provider",
     response_model=BreakdownResponse,
@@ -340,22 +480,13 @@ def assign_provider(
     ),
     provider_id: int | None = Query(default=None),
     db: Session = Depends(get_db),
-    current_user=Depends(get_current_user),
+    current_user: User = Depends(get_current_user),
 ):
-    breakdown = (
-        db.query(BreakdownRequest)
-        .filter(
-            BreakdownRequest.id == breakdown_id,
-            BreakdownRequest.user_id == current_user.id,
-        )
-        .first()
+    breakdown = _get_customer_or_admin_breakdown(
+        db=db,
+        breakdown_id=breakdown_id,
+        current_user=current_user,
     )
-
-    if breakdown is None:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Breakdown not found",
-        )
 
     breakdown, provider, distance, score = assign_best_provider(
         db=db,
@@ -376,8 +507,12 @@ def provider_response(
     data: AssignmentActionRequest,
     provider_id: int | None = Query(default=None),
     db: Session = Depends(get_db),
-    current_user=Depends(get_current_user),
+    current_user: User = Depends(require_roles("mechanic", "admin")),
 ):
+    """
+    Allow a verified mechanic (owning the target/assigned provider) or admin
+    to accept or decline a breakdown request.
+    """
     breakdown = (
         db.query(BreakdownRequest)
         .filter(BreakdownRequest.id == breakdown_id)
@@ -390,11 +525,38 @@ def provider_response(
             detail="Breakdown not found",
         )
 
+    role = (current_user.role or "").lower()
+    acting_provider_id = provider_id
+
+    if role == "mechanic":
+        my_provider = get_provider_for_user(db, current_user)
+        if my_provider is None:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Create a service provider profile before accepting jobs.",
+            )
+        if acting_provider_id is not None and acting_provider_id != my_provider.id:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Cannot act on behalf of another mechanic provider.",
+            )
+        acting_provider_id = my_provider.id
+
     if data.action == AssignmentAction.ACCEPT:
-        if breakdown.status in {"PENDING", "SEARCHING"} and provider_id is not None:
-            breakdown.provider_id = provider_id
+        if breakdown.status in {"PENDING", "SEARCHING"}:
+            if acting_provider_id is None:
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail="provider_id is required to accept an unassigned request",
+                )
+            breakdown.provider_id = acting_provider_id
             breakdown.status = "PROVIDER_EN_ROUTE"
         elif breakdown.status == "PROVIDER_ASSIGNED" and breakdown.provider_id is not None:
+            if role == "mechanic" and breakdown.provider_id != acting_provider_id:
+                raise HTTPException(
+                    status_code=status.HTTP_403_FORBIDDEN,
+                    detail="This request is assigned to another mechanic.",
+                )
             breakdown.status = "PROVIDER_EN_ROUTE"
         else:
             raise HTTPException(
@@ -407,6 +569,11 @@ def provider_response(
             raise HTTPException(
                 status_code=status.HTTP_409_CONFLICT,
                 detail="Provider cannot reject this breakdown",
+            )
+        if role == "mechanic" and breakdown.provider_id != acting_provider_id:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="This request is assigned to another mechanic.",
             )
 
         breakdown.provider_id = None
@@ -426,10 +593,11 @@ def update_provider_breakdown_status(
     breakdown_id: int,
     status_data: BreakdownStatusUpdate,
     db: Session = Depends(get_db),
-    current_user=Depends(get_current_user),
+    current_user: User = Depends(require_roles("mechanic", "admin")),
 ):
     """
-    Update the status of an assigned breakdown from the provider dashboard.
+    Update the status of an assigned breakdown from the provider dashboard
+    (assigned mechanic owner or admin only).
     """
 
     breakdown = (
@@ -446,6 +614,15 @@ def update_provider_breakdown_status(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Assigned breakdown not found",
         )
+
+    assigned_provider = get_provider(db, breakdown.provider_id)
+    if assigned_provider is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Assigned provider not found",
+        )
+
+    assert_provider_access(db, assigned_provider, current_user)
 
     current_status = BreakdownStatus(breakdown.status.upper())
     new_status = status_data.status

@@ -8,18 +8,23 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.database.dependencies import get_db
+from app.models.user import User
 from app.schemas.provider import (
     ProviderAvailabilityUpdate,
     ProviderCreate,
     ProviderResponse,
     ProviderUpdate,
 )
-from app.security.dependencies import get_current_user
+from app.security.dependencies import (
+    assert_provider_access,
+    require_roles,
+)
 from app.services.provider_service import (
     create_provider,
     delete_provider,
     get_provider,
     get_provider_by_phone,
+    get_provider_for_user,
     get_providers,
     update_provider,
 )
@@ -39,11 +44,17 @@ router = APIRouter(
 def create_provider_endpoint(
     provider_data: ProviderCreate,
     db: Session = Depends(get_db),
-    current_user=Depends(get_current_user),
+    current_user: User = Depends(require_roles("mechanic", "admin")),
 ):
     """
     Create a roadside service provider.
     """
+    is_mechanic = (current_user.role or "").lower() == "mechanic"
+    if is_mechanic and get_provider_for_user(db, current_user) is not None:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="A provider profile is already linked to this mechanic account",
+        )
 
     existing_provider = get_provider_by_phone(
         db,
@@ -57,15 +68,36 @@ def create_provider_endpoint(
         )
 
     provider = create_provider(
-            db=db,
-            business_name=provider_data.business_name,
-            contact_name=provider_data.contact_name,
-            phone=provider_data.phone,
-            service_type=provider_data.service_type.value,
-            latitude=provider_data.latitude,
-            longitude=provider_data.longitude,
-            )
+        db=db,
+        business_name=provider_data.business_name,
+        contact_name=provider_data.contact_name,
+        phone=provider_data.phone,
+        service_type=provider_data.service_type.value,
+        latitude=provider_data.latitude,
+        longitude=provider_data.longitude,
+        user_id=current_user.id if is_mechanic else None,
+    )
 
+    return provider
+
+
+@router.get(
+    "/me",
+    response_model=ProviderResponse,
+)
+def get_my_provider(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_roles("mechanic", "admin")),
+):
+    """
+    Return the service provider profile belonging to the current mechanic.
+    """
+    provider = get_provider_for_user(db, current_user)
+    if provider is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Provider profile not found for this user",
+        )
     return provider
 
 
@@ -75,13 +107,16 @@ def create_provider_endpoint(
 )
 def list_providers(
     db: Session = Depends(get_db),
-    current_user=Depends(get_current_user),
+    current_user: User = Depends(require_roles("mechanic", "admin")),
 ):
     """
-    Return all providers.
+    Admins see all providers; mechanics see only their own provider profile.
     """
+    if (current_user.role or "").lower() == "admin":
+        return get_providers(db)
 
-    return get_providers(db)
+    own = get_provider_for_user(db, current_user)
+    return [own] if own is not None else []
 
 
 @router.get(
@@ -91,12 +126,11 @@ def list_providers(
 def get_provider_endpoint(
     provider_id: int,
     db: Session = Depends(get_db),
-    current_user=Depends(get_current_user),
+    current_user: User = Depends(require_roles("mechanic", "admin")),
 ):
     """
-    Get provider by ID.
+    Get provider by ID (admin or owning mechanic).
     """
-
     provider = get_provider(
         db,
         provider_id,
@@ -108,7 +142,7 @@ def get_provider_endpoint(
             detail="Provider not found",
         )
 
-    return provider
+    return assert_provider_access(db, provider, current_user)
 
 
 @router.patch(
@@ -119,12 +153,11 @@ def update_provider_endpoint(
     provider_id: int,
     provider_data: ProviderUpdate,
     db: Session = Depends(get_db),
-    current_user=Depends(get_current_user),
+    current_user: User = Depends(require_roles("mechanic", "admin")),
 ):
     """
-    Update provider information.
+    Update provider information (admin or owning mechanic).
     """
-
     provider = get_provider(
         db,
         provider_id,
@@ -135,6 +168,8 @@ def update_provider_endpoint(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Provider not found",
         )
+
+    assert_provider_access(db, provider, current_user)
 
     update_data = provider_data.model_dump(
         exclude_unset=True
@@ -190,12 +225,11 @@ def update_availability(
     provider_id: int,
     availability_data: ProviderAvailabilityUpdate,
     db: Session = Depends(get_db),
-    current_user=Depends(get_current_user),
+    current_user: User = Depends(require_roles("mechanic", "admin")),
 ):
     """
-    Change provider availability.
+    Change provider availability (admin or owning mechanic).
     """
-
     provider = get_provider(
         db,
         provider_id,
@@ -206,6 +240,8 @@ def update_availability(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Provider not found",
         )
+
+    assert_provider_access(db, provider, current_user)
 
     return update_provider(
         db=db,
@@ -225,12 +261,11 @@ def update_availability(
 def delete_provider_endpoint(
     provider_id: int,
     db: Session = Depends(get_db),
-    current_user=Depends(get_current_user),
+    current_user: User = Depends(require_roles("mechanic", "admin")),
 ):
     """
-    Delete provider.
+    Delete provider (admin or owning mechanic).
     """
-
     provider = get_provider(
         db,
         provider_id,
@@ -241,6 +276,8 @@ def delete_provider_endpoint(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Provider not found",
         )
+
+    assert_provider_access(db, provider, current_user)
 
     delete_provider(
         db,

@@ -58,13 +58,11 @@ export async function login(formData: FormData) {
 
   let providerId: number | null = null
   if (role === 'mechanic') {
-    const { data: providers } = await backendFetch<Provider[]>('/api/v1/providers', {
+    const { data: ownProvider } = await backendFetch<Provider>('/api/v1/providers/me', {
       token: tokenData.access_token,
     })
-    if (providers) {
-      const normalized = user.phone.replace(/\s+/g, '')
-      const match = providers.find((p) => p.phone.replace(/\s+/g, '') === normalized)
-      if (match) providerId = match.id
+    if (ownProvider?.id) {
+      providerId = ownProvider.id
     }
   }
 

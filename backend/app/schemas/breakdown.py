@@ -87,3 +87,30 @@ class BreakdownDetailResponse(BreakdownResponse):
     provider_latitude: float | None = None
     provider_longitude: float | None = None
     provider_updated_at: datetime | None = None
+
+
+class SmsDispatchRequest(BaseModel):
+    """
+    Payload from the SMS webhook gateway for offline dead-zone emergency dispatch.
+    """
+
+    from_phone: str = Field(min_length=7, max_length=30)
+    registration_number: str = Field(min_length=3, max_length=30)
+    latitude: float = Field(ge=-90, le=90)
+    longitude: float = Field(ge=-180, le=180)
+    problem_type: str = Field(min_length=2, max_length=100)
+
+
+class SmsDispatchResponse(BaseModel):
+    """
+    Structured SMS dispatch outcome returned to Twilio webhook handler.
+    """
+
+    success: bool
+    reason: str | None = None
+    message: str
+    breakdown_id: int | None = None
+    status: BreakdownStatus | None = None
+    customer_name: str | None = None
+    assigned_provider_name: str | None = None
+    assigned_provider_phone: str | None = None

@@ -8,7 +8,7 @@ from app.schemas.auth import (
     UserRegister,
     UserResponse,
 )
-from app.security.dependencies import get_current_user
+from app.security.dependencies import get_current_user, require_roles
 from app.security.jwt import create_access_token
 from app.services.auth_service import (
     authenticate_user,
@@ -134,7 +134,7 @@ def get_me(
 )
 def list_users(
     db: Session = Depends(get_db),
-    current_user=Depends(get_current_user),
+    current_user=Depends(require_roles("admin")),
 ):
     """
     Return all registered users for admin views.

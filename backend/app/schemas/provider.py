@@ -99,6 +99,7 @@ class ProviderResponse(BaseModel):
     """
 
     id: int
+    user_id: int | None = None
     business_name: str
     contact_name: str
     phone: str

@@ -104,6 +104,11 @@ export const getSession = cache(async (): Promise<AppSession | null> => {
 
 export const getCurrentProvider = cache(
   async (session: AppSession): Promise<Provider | null> => {
+    const { data: ownProvider } = await backendFetch<Provider>('/api/v1/providers/me', {
+      token: session.token,
+    })
+    if (ownProvider) return ownProvider
+
     if (session.providerId) {
       const { data } = await backendFetch<Provider>(
         `/api/v1/providers/${session.providerId}`,
@@ -114,17 +119,6 @@ export const getCurrentProvider = cache(
       if (data) return data
     }
 
-    const { data: providers } = await backendFetch<Provider[]>('/api/v1/providers', {
-      token: session.token,
-    })
-
-    if (!providers || providers.length === 0) return null
-
-    const normalizedPhone = session.user.phone.replace(/\s+/g, '')
-    const match = providers.find(
-      (p) => p.phone.replace(/\s+/g, '') === normalizedPhone
-    )
-
-    return match ?? null
+    return null
   }
 )

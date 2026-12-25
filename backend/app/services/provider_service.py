@@ -50,12 +50,14 @@ def create_provider(
     service_type: str,
     latitude: float,
     longitude: float,
+    user_id: int | None = None,
 ) -> Provider:
     """
     Create a provider with a PostGIS location.
     """
 
     provider = Provider(
+        user_id=user_id,
         business_name=business_name,
         contact_name=contact_name,
         phone=phone,
@@ -75,6 +77,43 @@ def create_provider(
     db.refresh(provider)
 
     return provider
+
+
+def get_provider_for_user(
+    db: Session,
+    user,
+) -> Provider | None:
+    """
+    Find the Provider owned by a mechanic user (by user_id or legacy phone match).
+    """
+    from app.security.dependencies import normalize_phone
+
+    by_user_id = (
+        db.query(Provider)
+        .filter(Provider.user_id == user.id)
+        .order_by(Provider.id.desc())
+        .first()
+    )
+    if by_user_id is not None:
+        return by_user_id
+
+    user_phone = normalize_phone(getattr(user, "phone", None))
+    if not user_phone:
+        return None
+
+    for candidate in db.query(Provider).order_by(Provider.id.desc()).all():
+        prov_phone = normalize_phone(candidate.phone)
+        if prov_phone and (
+            prov_phone == user_phone
+            or (len(user_phone) >= 10 and len(prov_phone) >= 10 and user_phone[-10:] == prov_phone[-10:])
+        ):
+            if candidate.user_id is None:
+                candidate.user_id = user.id
+                db.commit()
+                db.refresh(candidate)
+            return candidate
+
+    return None
 
 
 def get_providers(
