@@ -182,6 +182,8 @@ export interface AblationModelMetric {
   eta_mae_min: number
   offline_continuity_pct: number
   cold_start_score: number
+  wilcoxon_p_vs_d?: number | null
+  holm_p_vs_d?: number | null
 }
 
 export interface ScenarioComparisonMetric {
@@ -191,9 +193,32 @@ export interface ScenarioComparisonMetric {
   haversine_eta_min: number
   static_astar_eta_min: number
   gistall_eta_min: number
+  ground_truth_eta_min?: number
   astar_nodes: number
   dijkstra_nodes: number
   node_reduction_pct: number
+}
+
+export interface SensitivityPoint {
+  wr: number
+  expected_completion_pct: number
+  avg_eta_penalty_min: number
+  cold_start_fairness: number
+}
+
+export interface EkfMlTelemetry {
+  gps_only_rmse_m: number
+  ekf_fused_rmse_m: number
+  rmse_reduction_pct: number
+  outliers_rejected: number
+  outliers_injected: number
+  ml_traffic_mae?: number | null
+  ml_traffic_r2?: number | null
+  ml_quote_f1?: number | null
+  h6_predatory_caught_pct: number
+  h6_false_arrivals_blocked_pct: number
+  osm_graph_nodes: number
+  osm_graph_edges: number
 }
 
 export interface HypothesisStatus {
@@ -234,6 +259,8 @@ export interface AdminEvaluationResponse {
   telemetry: PlatformRoleTelemetry
   ablation_models: AblationModelMetric[]
   scenario_comparisons: ScenarioComparisonMetric[]
+  sensitivity_sweep?: SensitivityPoint[]
+  ekf_ml_telemetry?: EkfMlTelemetry | null
   hypotheses: HypothesisStatus[]
   privacy: PrivacyComplianceStatus
   benchmark_sample_size: number

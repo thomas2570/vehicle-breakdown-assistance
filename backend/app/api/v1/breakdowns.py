@@ -1,4 +1,6 @@
+import asyncio
 import hmac
+import json
 from datetime import datetime, timedelta
 
 from fastapi import (
@@ -10,10 +12,12 @@ from fastapi import (
     Request,
     status,
 )
+from fastapi.responses import StreamingResponse
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.config import settings
+from app.database.database import SessionLocal
 from app.database.dependencies import get_db
 from app.models.breakdown import BreakdownRequest
 from app.models.user import User
@@ -1031,3 +1035,67 @@ def rate_completed_service(
     db.commit()
     db.refresh(breakdown)
     return to_breakdown_detail(breakdown)
+
+
+@router.get("/{breakdown_id}/stream")
+async def stream_breakdown_updates(
+    breakdown_id: int,
+    request: Request,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """
+    Real-time Server-Sent Events (SSE) stream pushing live mechanic coordinates,
+    50 m geofence arrival state, and escrow/status transitions cleanly.
+    """
+    breakdown = get_breakdown_by_id(db=db, breakdown_id=breakdown_id)
+    if breakdown is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Breakdown request not found",
+        )
+    role = (current_user.role or "customer").lower()
+    is_owner = breakdown.user_id == current_user.id
+    is_assigned_mechanic = (
+        role == "mechanic"
+        and breakdown.provider is not None
+        and is_provider_owned_by_user(db, breakdown.provider, current_user)
+    )
+    if role != "admin" and not is_owner and not is_assigned_mechanic:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Breakdown request not found",
+        )
+
+    async def event_generator():
+        last_signature: str | None = None
+        for _tick in range(20):
+            if await request.is_disconnected():
+                break
+            if SessionLocal is None:
+                break
+            tick_db = SessionLocal()
+            try:
+                item = get_breakdown_by_id(db=tick_db, breakdown_id=breakdown_id)
+                if item is None:
+                    break
+                payload = to_breakdown_detail(item).model_dump(mode="json")
+                sig = json.dumps(payload, sort_keys=True)
+                if sig != last_signature:
+                    last_signature = sig
+                    yield f"data: {sig}\n\n"
+                if (item.status or "").upper() in ("COMPLETED", "CANCELLED"):
+                    break
+            finally:
+                tick_db.close()
+            await asyncio.sleep(1.2)
+
+    return StreamingResponse(
+        event_generator(),
+        media_type="text/event-stream",
+        headers={
+            "Cache-Control": "no-cache",
+            "Connection": "keep-alive",
+            "X-Accel-Buffering": "no",
+        },
+    )

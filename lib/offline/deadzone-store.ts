@@ -321,14 +321,21 @@ export async function getCachedMechanicsRanked(
   const ageHours = Math.max(0, (Date.now() - snapshot.cachedAt) / (1000 * 60 * 60))
   const isStaleOver24h = ageHours >= STALE_CACHE_HOURS
 
+  const envKind = snapshot.environment?.road_env ?? 'urban'
+  const wKind = snapshot.environment?.weather ?? 'clear'
+  const detour = envKind === 'motorway' ? 1.18 : envKind === 'remote' ? 1.42 : 1.32
+  const baseSpeedKmh = envKind === 'motorway' ? 62 : envKind === 'remote' ? 32 : 26
+  const weatherFactor = wKind === 'fog' ? 1.28 : wKind === 'rain' ? 1.18 : 1.0
+
   const ranked = snapshot.providers
     .map((p) => {
       const km = haversineKm(lat, lng, p.latitude, p.longitude)
-      const roadKm = Math.round(km * 1.28 * 10) / 10
-      const etaMins = Math.max(4, Math.round((roadKm / 38) * 60))
+      const roadKm = Math.round(km * detour * 10) / 10
+      const etaMins = Math.max(3, Math.round((roadKm / baseSpeedKmh) * 60 * weatherFactor))
       const trust = p.bayesian_trust ?? Math.min(1, (p.rating || 4.2) / 5)
-      const distanceScore = 1 / (1 + km / 10)
-      const localScore = 0.65 * distanceScore + 0.35 * trust
+      const timeNorm = Math.max(0, 1 - etaMins / 120)
+      const distNorm = Math.max(0, 1 - km / DEADZONE_RADIUS_KM)
+      const localScore = 0.50 * timeNorm + 0.35 * trust + 0.15 * distNorm
       return {
         km,
         localScore,

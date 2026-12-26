@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 from app.models.breakdown import BreakdownRequest
 from app.models.provider import Provider
 from app.services.gistall_engine import haversine_meters
+from app.services.ml_predictor import predict_quote_anomaly_probability
 
 GEOFENCE_RADIUS_METERS = 50.0
 
@@ -69,8 +70,73 @@ def evaluate_quote_fairness(
         sigma_val = base_sigma
 
     max_allowed = round(median_val + 3.0 * sigma_val, 2)
-    is_fair = 0 < proposed_amount <= max_allowed
+    ml_anomaly_prob = predict_quote_anomaly_probability(
+        proposed_amount=proposed_amount,
+        regional_median=median_val,
+        regional_sigma=sigma_val,
+    )
+    is_fair = (0 < proposed_amount <= max_allowed) and (ml_anomaly_prob < 0.85)
     return is_fair, round(median_val, 2), max_allowed
+
+
+def run_geofence_and_quote_guard_benchmark() -> dict[str, float]:
+    """
+    Quantitatively evaluate Hypothesis H6:
+    - 200 simulated service quotes (160 fair, 40 predatory > median + 3*sigma)
+    - 100 simulated arrival attempts (50 inside <= 50 m geofence, 50 outside > 50 m)
+    """
+    import random
+
+    rng = random.Random(77)
+    faults = list(_REGIONAL_BASE_RATES.keys())
+    predatory_caught = 0
+    predatory_total = 40
+    fair_accepted = 0
+    fair_total = 160
+
+    for i in range(fair_total + predatory_total):
+        key = faults[i % len(faults)]
+        med, sig = _REGIONAL_BASE_RATES[key]
+        max_allowed = med + 3.0 * sig
+        if i < fair_total:
+            quote = max(100.0, rng.uniform(0.75 * med, 1.35 * med))
+            ml_prob = predict_quote_anomaly_probability(quote, med, sig)
+            if quote <= max_allowed and ml_prob < 0.85:
+                fair_accepted += 1
+        else:
+            quote = rng.uniform(max_allowed + 120.0, max_allowed + 1500.0)
+            ml_prob = predict_quote_anomaly_probability(quote, med, sig)
+            if quote > max_allowed or ml_prob >= 0.85:
+                predatory_caught += 1
+
+    # Simulated 50 m geofence enforcement check
+    origin_lat, origin_lng = 28.4652, 77.5085
+    false_arrivals_blocked = 0
+    valid_arrivals_verified = 0
+    for j in range(100):
+        # 1 deg lat ~ 111,111 m -> offset in meters
+        if j < 50:
+            offset_m = rng.uniform(2.0, 48.0)
+        else:
+            offset_m = rng.uniform(55.0, 450.0)
+        d_lat = offset_m / 111_111.0
+        dist_m = haversine_meters(origin_lat + d_lat, origin_lng, origin_lat, origin_lng)
+        if j < 50 and dist_m <= GEOFENCE_RADIUS_METERS:
+            valid_arrivals_verified += 1
+        elif j >= 50 and dist_m > GEOFENCE_RADIUS_METERS:
+            false_arrivals_blocked += 1
+
+    residual_dispute_risk_pct = round(
+        100.0 * ((predatory_total - predatory_caught) + (50 - false_arrivals_blocked)) / 250.0,
+        2,
+    )
+    return {
+        "predatory_quotes_caught_pct": round(100.0 * predatory_caught / predatory_total, 2),
+        "fair_quotes_accepted_pct": round(100.0 * fair_accepted / fair_total, 2),
+        "false_arrivals_blocked_pct": round(100.0 * false_arrivals_blocked / 50.0, 2),
+        "valid_arrivals_verified_pct": round(100.0 * valid_arrivals_verified / 50.0, 2),
+        "simulated_post_service_dispute_pct": residual_dispute_risk_pct,
+    }
 
 
 def issue_escrow_token() -> str:

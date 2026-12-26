@@ -1,0 +1,325 @@
+{
+  "traffic_gbrt": {
+    "model_type": "GradientBoostedRegressionTrees",
+    "n_estimators": 45,
+    "learning_rate": 0.18,
+    "base_pred": 1.26385,
+    "features": [
+      "hour_ist",
+      "is_weekend",
+      "is_rush",
+      "is_urban",
+      "is_motorway",
+      "is_remote",
+      "is_rain",
+      "is_fog"
+    ],
+    "trees": [
+      {
+        "feat": 2,
+        "thresh": 0.5,
+        "left": -0.06094,
+        "right": 0.26166
+      },
+      {
+        "feat": 3,
+        "thresh": 0.5,
+        "left": -0.1066,
+        "right": 0.10572
+      },
+      {
+        "feat": 2,
+        "thresh": 0.5,
+        "left": -0.05002,
+        "right": 0.21478
+      },
+      {
+        "feat": 3,
+        "thresh": 0.5,
+        "left": -0.08752,
+        "right": 0.08679
+      },
+      {
+        "feat": 2,
+        "thresh": 0.5,
+        "left": -0.04106,
+        "right": 0.17631
+      },
+      {
+        "feat": 0,
+        "thresh": 7.5,
+        "left": -0.11551,
+        "right": 0.05336
+      },
+      {
+        "feat": 3,
+        "thresh": 0.5,
+        "left": -0.07213,
+        "right": 0.07153
+      },
+      {
+        "feat": 2,
+        "thresh": 0.5,
+        "left": -0.03146,
+        "right": 0.13511
+      },
+      {
+        "feat": 0,
+        "thresh": 7.5,
+        "left": -0.08942,
+        "right": 0.04131
+      },
+      {
+        "feat": 3,
+        "thresh": 0.5,
+        "left": -0.05942,
+        "right": 0.05893
+      },
+      {
+        "feat": 7,
+        "thresh": 0.5,
+        "left": -0.02121,
+        "right": 0.1346
+      },
+      {
+        "feat": 2,
+        "thresh": 0.5,
+        "left": -0.02434,
+        "right": 0.10451
+      },
+      {
+        "feat": 3,
+        "thresh": 0.5,
+        "left": -0.04852,
+        "right": 0.04812
+      },
+      {
+        "feat": 0,
+        "thresh": 6.5,
+        "left": -0.07576,
+        "right": 0.02954
+      },
+      {
+        "feat": 7,
+        "thresh": 0.5,
+        "left": -0.01741,
+        "right": 0.11049
+      },
+      {
+        "feat": 3,
+        "thresh": 0.5,
+        "left": -0.03976,
+        "right": 0.03944
+      },
+      {
+        "feat": 2,
+        "thresh": 0.5,
+        "left": -0.01896,
+        "right": 0.08142
+      },
+      {
+        "feat": 0,
+        "thresh": 7.5,
+        "left": -0.05401,
+        "right": 0.02495
+      },
+      {
+        "feat": 7,
+        "thresh": 0.5,
+        "left": -0.01427,
+        "right": 0.09054
+      },
+      {
+        "feat": 5,
+        "thresh": 0.5,
+        "left": 0.01724,
+        "right": -0.07239
+      },
+      {
+        "feat": 0,
+        "thresh": 21.5,
+        "left": 0.00942,
+        "right": -0.10753
+      },
+      {
+        "feat": 0,
+        "thresh": 6.5,
+        "left": -0.05021,
+        "right": 0.01958
+      },
+      {
+        "feat": 6,
+        "thresh": 0.5,
+        "left": -0.0154,
+        "right": 0.06133
+      },
+      {
+        "feat": 7,
+        "thresh": 0.5,
+        "left": -0.01201,
+        "right": 0.07622
+      },
+      {
+        "feat": 3,
+        "thresh": 0.5,
+        "left": -0.02941,
+        "right": 0.02916
+      },
+      {
+        "feat": 2,
+        "thresh": 0.5,
+        "left": -0.01344,
+        "right": 0.05772
+      },
+      {
+        "feat": 0,
+        "thresh": 21.5,
+        "left": 0.0078,
+        "right": -0.08904
+      },
+      {
+        "feat": 5,
+        "thresh": 0.5,
+        "left": 0.01286,
+        "right": -0.05397
+      },
+      {
+        "feat": 6,
+        "thresh": 0.5,
+        "left": -0.01326,
+        "right": 0.05281
+      },
+      {
+        "feat": 7,
+        "thresh": 0.5,
+        "left": -0.01022,
+        "right": 0.06485
+      },
+      {
+        "feat": 0,
+        "thresh": 6.5,
+        "left": -0.03975,
+        "right": 0.0155
+      },
+      {
+        "feat": 0,
+        "thresh": 21.5,
+        "left": 0.00669,
+        "right": -0.07638
+      },
+      {
+        "feat": 6,
+        "thresh": 0.5,
+        "left": -0.01131,
+        "right": 0.04504
+      },
+      {
+        "feat": 7,
+        "thresh": 0.5,
+        "left": -0.00868,
+        "right": 0.05513
+      },
+      {
+        "feat": 5,
+        "thresh": 0.5,
+        "left": 0.01054,
+        "right": -0.04426
+      },
+      {
+        "feat": 0,
+        "thresh": 7.5,
+        "left": -0.03086,
+        "right": 0.01426
+      },
+      {
+        "feat": 3,
+        "thresh": 0.5,
+        "left": -0.01977,
+        "right": 0.01961
+      },
+      {
+        "feat": 6,
+        "thresh": 0.5,
+        "left": -0.00974,
+        "right": 0.0388
+      },
+      {
+        "feat": 0,
+        "thresh": 21.5,
+        "left": 0.00572,
+        "right": -0.06532
+      },
+      {
+        "feat": 2,
+        "thresh": 0.5,
+        "left": -0.00891,
+        "right": 0.03827
+      },
+      {
+        "feat": 7,
+        "thresh": 0.5,
+        "left": -0.00734,
+        "right": 0.04657
+      },
+      {
+        "feat": 0,
+        "thresh": 6.5,
+        "left": -0.02736,
+        "right": 0.01067
+      },
+      {
+        "feat": 6,
+        "thresh": 0.5,
+        "left": -0.00828,
+        "right": 0.03298
+      },
+      {
+        "feat": 3,
+        "thresh": 0.5,
+        "left": -0.01623,
+        "right": 0.01609
+      },
+      {
+        "feat": 0,
+        "thresh": 21.5,
+        "left": 0.00471,
+        "right": -0.05377
+      }
+    ],
+    "metrics": {
+      "train_samples": 1440,
+      "test_samples": 360,
+      "test_mae": 0.096,
+      "test_rmse": 0.1209,
+      "test_r2": 0.7053
+    }
+  },
+  "quote_anomaly_clf": {
+    "model_type": "L2LogisticAnomalyClassifier",
+    "features": [
+      "amount_ratio",
+      "z_score_div_3",
+      "is_night",
+      "is_highway",
+      "dist_norm",
+      "untrusted_factor"
+    ],
+    "weights": [
+      1.276621,
+      2.576467,
+      -0.391411,
+      -0.52558,
+      -1.170458,
+      -0.30752
+    ],
+    "bias": -3.604644,
+    "metrics": {
+      "train_samples": 1200,
+      "test_samples": 300,
+      "accuracy": 0.9967,
+      "precision": 1.0,
+      "recall": 0.9855,
+      "f1_score": 0.9927
+    }
+  }
+}

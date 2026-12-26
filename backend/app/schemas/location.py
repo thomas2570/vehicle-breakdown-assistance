@@ -41,3 +41,34 @@ class NearbyProviderResponse(BaseModel):
     weather_label: str | None = None
     temperature_c: float | None = None
     environment_source: str | None = None
+
+
+class EkfReadingInput(BaseModel):
+    dt: float = 1.0
+    satellites: int = 8
+    pdop: float = 1.5
+    hdop: float = 1.2
+    gnss_lat: float | None = None
+    gnss_lng: float | None = None
+    wifi_lat: float | None = None
+    wifi_lng: float | None = None
+    wifi_rssi_std_m: float = 9.0
+    imu_ax: float = 0.0
+    imu_ay: float = 0.0
+    signal_loss_seconds: float = 0.0
+
+
+class EkfFilterRequest(BaseModel):
+    origin_lat: float
+    origin_lng: float
+    readings: list[EkfReadingInput]
+
+
+class EkfFilterResponse(BaseModel):
+    latitude: float
+    longitude: float
+    velocity_mps: float
+    active_mode: str
+    uncertainty_m: float
+    rejected_outliers: int
+    steps_processed: int

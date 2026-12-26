@@ -2,8 +2,14 @@ from fastapi import APIRouter, Depends, Query, Request
 from sqlalchemy.orm import Session
 
 from app.database.dependencies import get_db
-from app.schemas.location import EnvironmentResponse, NearbyProviderResponse
+from app.schemas.location import (
+    EkfFilterRequest,
+    EkfFilterResponse,
+    EnvironmentResponse,
+    NearbyProviderResponse,
+)
 from app.security.rate_limit import enforce_rate_limit, get_client_ip
+from app.services.ekf_locator import HybridEkfLocator, SensorReading
 from app.services.environment_detector import detect_environment
 from app.services.gistall_engine import (
     WEATHER_MULTIPLIERS,
@@ -132,4 +138,72 @@ def nearby_providers(
         ranked,
         latency_ms=latency_ms,
         env_ctx=env_ctx,
+    )
+
+
+@router.post(
+    "/ekf-filter",
+    response_model=EkfFilterResponse,
+)
+def filter_hybrid_location(
+    request: Request,
+    payload: EkfFilterRequest,
+    db: Session = Depends(get_db),
+):
+    """
+    Run discrete Extended Kalman Filter (Eq. 1-5) across sequential multi-sensor
+    readings with automatic GNSS/WiFi/Cell/IMU switching and 3-sigma outlier gate.
+    """
+    enforce_rate_limit(
+        db,
+        scope="loc_ip",
+        identifier=get_client_ip(request),
+        max_requests=90,
+        window_seconds=60,
+        lockout_seconds=60,
+        detail_prefix="Too many EKF filter requests",
+    )
+    ekf = HybridEkfLocator(payload.origin_lat, payload.origin_lng)
+    rejected = 0
+    last_out = None
+    for item in payload.readings[:120]:
+        out = ekf.step(
+            SensorReading(
+                dt=item.dt,
+                satellites=item.satellites,
+                pdop=item.pdop,
+                hdop=item.hdop,
+                gnss_lat=item.gnss_lat,
+                gnss_lng=item.gnss_lng,
+                wifi_lat=item.wifi_lat,
+                wifi_lng=item.wifi_lng,
+                wifi_rssi_std_m=item.wifi_rssi_std_m,
+                imu_ax=item.imu_ax,
+                imu_ay=item.imu_ay,
+                signal_loss_seconds=item.signal_loss_seconds,
+            )
+        )
+        if out.rejected_outlier:
+            rejected += 1
+        last_out = out
+
+    if last_out is None:
+        return EkfFilterResponse(
+            latitude=payload.origin_lat,
+            longitude=payload.origin_lng,
+            velocity_mps=0.0,
+            active_mode="Static_Guess",
+            uncertainty_m=15.0,
+            rejected_outliers=0,
+            steps_processed=0,
+        )
+
+    return EkfFilterResponse(
+        latitude=last_out.latitude,
+        longitude=last_out.longitude,
+        velocity_mps=last_out.velocity_mps,
+        active_mode=last_out.active_mode,
+        uncertainty_m=last_out.uncertainty_m,
+        rejected_outliers=rejected,
+        steps_processed=len(payload.readings[:120]),
     )

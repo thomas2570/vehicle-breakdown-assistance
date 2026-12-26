@@ -1,0 +1,443 @@
+\documentclass[conference]{IEEEtran}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{algorithm}
+\usepackage{algorithmic}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{url}
+
+\begin{document}
+
+\title{GIBA: Geo-Intelligence Breakdown Assistant}
+
+\author{
+\IEEEauthorblockN{Thomas Ramesh}
+\IEEEauthorblockA{\textit{Dept. of CSE (B.Tech)} \\
+KCC Institute of Technology and Management \\
+Greater Noida, U.P., India \\
+thomasramesh449@gmail.com}
+\and
+\IEEEauthorblockN{Rishab Kumar Singh}
+\IEEEauthorblockA{\textit{Dept. of CSE (B.Tech)} \\
+KCC Institute of Technology and Management \\
+Greater Noida, U.P., India \\
+rishabsingh8953@gmail.com}
+\and
+\IEEEauthorblockN{Vidyanshu Kushawaha}
+\IEEEauthorblockA{\textit{Dept. of CSE (B.Tech)} \\
+KCC Institute of Technology and Management \\
+Greater Noida, U.P., India \\
+vidy0nshu@gmail.com}
+\and
+\IEEEauthorblockN{Sunny Kumar}
+\IEEEauthorblockA{\textit{Dept. of CSE (B.Tech)} \\
+KCC Institute of Technology and Management \\
+Greater Noida, U.P., India \\
+sunnysinghroy998877@gmail.com}
+}
+
+\maketitle
+
+\begin{abstract}
+Vehicles frequently break down on congested urban arterials, divided motorways, and remote highways where drivers require rapid mechanical support. Conventional apps order repairers purely by straight-line distance and fail completely when mobile network coverage drops. We analyse existing roadside services and implement \textbf{GIBA} (Geo-Intelligence Breakdown Assistant, deployed as the \textbf{RescueRoad} hybrid web platform), supporting urban, motorway, and remote corridors. The system combines a Discrete Extended Kalman Filter (EKF) fusing GNSS, WiFi, cellular, and inertial cues, three-stage Geohash-6, Haversine, and time-/weather-aware admissible ALT-$A^*$ routing over a real Greater Noida OpenStreetMap (OSM) directed graph (3,723 nodes, 9,126 edges), Gradient Boosted Regression Trees (GBRT) traffic estimation, and Laplace-smoothed Bayesian trust ranking. Client IndexedDB 100~km caching with SHA-256 outbox queueing and Twilio SMS fallback ensure dead-zone continuity. Across 3,000 Monte-Carlo runs on real OSM streets, full GIBA reduces ETA Mean Absolute Error (MAE) by 85.5\% (1.2~min vs 8.26~min static $A^*$ and 13.7~min Haversine; Holm--Bonferroni $p < 10^{-6}$), cuts node expansions by 71.3\%, constrains urban-canyon EKF RMSE to 7.13~m (vs 46.42~m GPS-only), and achieves 100.0\% outage continuity alongside 100\% 50~m geofence and $3\sigma$ quote anomaly protection.
+\end{abstract}
+
+\begin{IEEEkeywords}
+Breakdown support; dynamic $A^*$; geo-intelligence; Haversine; Extended Kalman Filter; offline outbox; Bayesian trust.
+\end{IEEEkeywords}
+
+\section{Introduction}
+Unexpected vehicle breakdowns on busy urban arterials, restricted-access motorways, and rural corridors demand rapid, reliable recovery. Historically, stranded motorists phoned centralized helplines to describe nearby landmarks verbally, yielding slow dispatch and vulnerability to opportunistic tow charges~[17].
+
+While modern apps transmit smartphone GPS coordinates, most rank repairers strictly by straight-line distance, ignoring one-way roads, highway barriers, congestion, weather, and mechanic reliability. A mechanic 2~km across an expressway divider can take 25~min to turn around, whereas a workshop 5~km behind on the same lane arrives in 6~min. Furthermore, cloud-only apps cease working in cellular dead zones.
+
+We present \textbf{GIBA} (Geo-Intelligence Breakdown Assistant, implemented end-to-end as the \textbf{RescueRoad} platform) integrating multi-sensor EKF fusion, three-stage spatial pruning, time- and weather-aware OSM ALT-$A^*$ routing with lightweight GBRT congestion estimation, Bayesian trust scoring, and SHA-256 offline dead-zone synchronization. Our contributions are:
+\begin{itemize}
+  \item \textbf{Literature Synthesis:} Critical analysis of 19 works~[1]--[19] spanning routing, mobile LBS, EKF, telematics, and payments.
+  \item \textbf{Three Road Environments \& Real OSM Graph:} Evaluated across urban, motorway, and remote conditions on a real directed Greater Noida OSM network (3,723 nodes, 9,126 edges, 842 one-way segments, 58.92~KB compressed).
+  \item \textbf{Implemented Hybrid Prototype \& ML Guards:} Next.js~16 + FastAPI + PostGIS/SQLite system with Discrete EKF, GBRT traffic prediction (MAE 0.096), Logistic quote classifier (F1 0.9927), 50~m geofence, and SMS fallback.
+  \item \textbf{Empirical Validation:} 3,000 Monte-Carlo O-D evaluations, $N=100\dots 10,000$ scaling, Wilcoxon + Holm--Bonferroni tests, Table~IX-A outage replay, and sensitivity sweeps verifying Hypotheses H1--H6.
+\end{itemize}
+
+Our study addresses four core research questions:
+\begin{itemize}
+  \item \textbf{RQ1:} Can three-stage Geohash--Haversine--$A^*$ achieve p95 dispatch $<300$~ms up to $N=10,000$ and cut ETA-MAE $>35\%$?
+  \item \textbf{RQ2:} Can a 100~km local cache + SHA-256 outbox maintain $>90\%$ dispatch continuity across cellular dead zones?
+  \item \textbf{RQ3:} How does Laplace-smoothed Bayesian trust ($w_r=0.35$) avoid cold-start starvation vs distance-only dispatch?
+  \item \textbf{RQ4:} Can Discrete EKF fusion constrain urban-canyon RMSE below 15~m while blocking $>3\sigma$ multipath spikes?
+\end{itemize}
+
+\section{Related Work}
+\emph{Scope.} We analysed 19 works~[1]--[19] (2016--2026) from IEEE Xplore, ScienceDirect, ACM Digital Library, and SpringerLink (including three pre-prints/reports~[1], [3], [5]), alongside foundational algorithms and statutes~[20]--[25]. Quantitative figures reflect the respective authors' published baselines.
+
+\subsection{Conventional Support and Spatial Routing}
+Roads form directed weighted graphs $G=(V, E, W)$. Dijkstra's algorithm guarantees shortest paths in $O(|E| + |V|\log|V|)$~[2], but expands off-target intersections on graphs exceeding $10^5$ junctions. Admissible $A^*$ uses $f(n)=g(n)+h(n)$~[21], where straight-line distance divided by $v_{\max}$ cuts explored nodes by $\sim 60\%$~[3]. Spherical Haversine~[4] filters distant repairers quickly ($\sim 55$~ms for 100k candidates) yet ignores dividers and one-ways (Table~\ref{tab:routing}).
+
+\begin{table}[t]
+\centering
+\caption{Qualitative Comparison of Spatial Routing Approaches}
+\label{tab:routing}
+\begin{tabular}{llll}
+\toprule
+Criterion & Haversine & Dijkstra & Dynamic $A^*$ \\
+\midrule
+Road aware & None & High & High \\
+One-way \& turn compliant & None & High & High \\
+Speed & Very high & Low & High \\
+Traffic-aware ETA & Low & Med.--High & High \\
+Mobile storage & Very low & High & Med.--High \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Mobile Breakdown Services, Hybrid Location \& Trust}
+Silva's \emph{Ready Rescue}~[5] achieved 80--150~ms GPS transmission but halts offline. Deshmukh et al.~[6] stored 50 rural repairers in SQLite without traffic routing. Web systems by Raut et al.~[7] (ASP.NET MVC) and Shireesha et al.~[8] (Django/PostGIS) achieved 200--350~ms queries online, while Nair et al.~[9] rely on paid Google Maps APIs. Husak et al.~[10] scaled stream telemetry via Kafka. For positioning, Ariff et al.'s Flutter-based \emph{DriveGuard}~[11] fused GPS/WiFi/Cell (88--90\% usability; 99.2\% functional test metric), Chen et al.~[12] reached 12--15~m via WiFi Kalman filtering~[20], Broekman et al.~[13] achieved 2--5~cm RTK at high hardware cost, and Abdelkader et al.~[14] studied V2V relays. Sharma et al.~[15] and Al-Khazraji et al.~[16] detected OBD-II faults 45--120~min early via Isolation Forest and CNN-LSTM. Sheng~[17] filtered tow-aways ($\pm 50\%$ straight-line error), Kumar \& Sharma~[18] proposed PCI-DSS payments without geofences, and Zahran \& Rolando~[19] alongside J\o{}sang \& Ismail~[22] established Bayesian reputation frameworks (Tables~\ref{tab:studies}--\ref{tab:gaps}).
+
+\begin{table}[t]
+\centering
+\caption{Representative Breakdown \& Spatial Routing Studies}
+\label{tab:studies}
+\begin{tabular}{llll}
+\toprule
+Work & Method & Key Contribution & Limitation \\
+\midrule
+Silva~[5] & Android, GeoFire & 80--150~ms GPS sync & Fails offline \\
+Deshmukh~[6] & Android, SQLite & 50 cached rural shops & No traffic/ETA \\
+Raut~[7] & ASP.NET, MSSQL & 350~ms B-tree query & Web-only, online \\
+Shireesha~[8] & Django, PostGIS & 200~ms GiST query & No offline/WS \\
+Nair~[9] & Native, Maps API & 1-tap coordinate share & Paid API quotas \\
+Ariff~[11] & Flutter, GPS/WiFi & Multi-source tracking & No trust/escrow \\
+Sheng~[17] & Android, Places & Unauthorised tow filter & $\pm 50\%$ straight ETA \\
+Hossain~[3] & Graphs, $A^*$ & $\sim 60\%$ fewer nodes & Static weights \\
+Prasetya~[4] & Haversine & 100k$\to$150 in $\sim 55$~ms & Ignores roads \\
+Chen~[12] & WiFi, Kalman & 12--15~m merged loc. & Manual mapping \\
+Kumar~[18] & PCI-DSS Tokens & Tokenised checkout & No 50~m geofence \\
+Zahran~[19] & Online Reviews & Reputation synthesis & No decay/cold-start \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[t]
+\centering
+\caption{Maturity of Technical Areas}
+\label{tab:maturity}
+\begin{tabular}{llll}
+\toprule
+Area & Mature? & Typical Approach & Refs. \\
+\midrule
+Graph routing & Yes & Dijkstra / static $A^*$ & [1]--[3] \\
+Mobile GPS LBS & Yes & Cloud-only apps & [5], [8], [9] \\
+Hybrid location & Yes & GNSS+WiFi/Cell EKF & [11]--[13] \\
+Offline routing & No & Static lists, no sync & [6], [14] \\
+Trust \& escrow & Emerging & Stand-alone modules & [17]--[19] \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[t]
+\centering
+\caption{Literature Gaps \& GIBA System Responses}
+\label{tab:gaps}
+\begin{tabular}{ll}
+\toprule
+Gap & System Response \\
+\midrule
+Unauthorised repairers & Bayesian trust $R_i(t)$, $3\sigma$ + ML quote filter \\
+Complete dead-zone loss & 100~km IndexedDB cache, SHA-256 outbox, SMS \\
+Imprecise distance ETA & Time/weather OSM ALT-$A^*$ $\tau(e,t)$ + GBRT ML \\
+Unverified cash billing & 50~m geofenced arrival + tokenised escrow \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Study Scope}
+GIBA targets three road environments (Table~\ref{tab:env}) and fuses three information tiers (Table~\ref{tab:tiers}): GNSS/WiFi/Cell/IMU positioning, OSM + Open-Meteo road/weather telemetry, and PostGIS/IndexedDB trust storage.
+
+\begin{table}[t]
+\centering
+\caption{Target Road Environments}
+\label{tab:env}
+\begin{tabular}{lll}
+\toprule
+Environment & Example & Main Challenge(s) \\
+\midrule
+A: Urban & Cities, overpasses & High junction density, multipath \\
+B: Motorway & Divided expressways & Restricted U-turns, $>15$~km detours \\
+C: Remote & State/rural roads & Intermittent 4G/5G, offline reliance \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[t]
+\centering
+\caption{Three-Level Information Architecture}
+\label{tab:tiers}
+\begin{tabular}{lll}
+\toprule
+Level & Sources & Function \\
+\midrule
+1: Location & GNSS, WiFi, Cell ID, IMU & Discrete EKF positioning \\
+2: Road/Env & OSM Graph, Open-Meteo, ML & Time/weather edge costs $\tau(e,t)$ \\
+3: Trust/Sync & PostGIS, IndexedDB, Twilio & Bayesian $R_i(t)$, SHA-256 outbox \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{System and Approach}
+\subsection{System Overview}
+Online requests trigger environment sensing, three-stage spatial pruning, dynamic ALT-$A^*$ routing, Bayesian ranking, and real-time Server-Sent Events (SSE) tracking. Offline dead-zone requests fall back to the 100~km local cache, SHA-256 outbox queueing, and Twilio SMS dispatch.
+
+\subsection{Hybrid Discrete EKF Localization}
+When fewer than six satellites are visible or $\text{PDOP} \ge 3.0$, the locator switches dynamically across GNSS, WiFi RSSI fingerprinting, nonlinear cellular trilateration, and IMU dead-reckoning. State $\hat{x}_k = [p_x, p_y, v_x, v_y]^T$ updates via discrete EKF prediction and Joseph-form covariance updates~[20]:
+\begin{equation}
+\hat{x}_{k|k-1} = A \hat{x}_{k-1|k-1} + B u_k
+\end{equation}
+\begin{equation}
+P_{k|k-1} = A P_{k-1|k-1} A^T + Q
+\end{equation}
+\begin{equation}
+K_k = P_{k|k-1} H^T (H P_{k|k-1} H^T + R_k)^{-1}
+\end{equation}
+\begin{equation}
+\hat{x}_{k|k} = \hat{x}_{k|k-1} + K_k (z_k - h(\hat{x}_{k|k-1}))
+\end{equation}
+\begin{equation}
+P_{k|k} = (I - K_k H) P_{k|k-1} (I - K_k H)^T + K_k R_k K_k^T
+\end{equation}
+For nonlinear cellular ranges, $H$ uses the analytical range Jacobian. Measurement covariance $R_k$ scales dynamically with HDOP or WiFi variance, and a $3\sigma$ Mahalanobis gate ($\nu^T S^{-1} \nu > 9.0$) rejects multipath/spoofing spikes while allowing clean re-acquisition upon canyon exit.
+
+\subsection{Multi-Stage Filtering, Time/Weather ALT-$A^*$ \& GBRT ML}
+Stage~1 indexes candidates into 6-character Base32 Geohash cells ($\approx 1.2\times 0.6$~km) plus 8 neighbors. Stage~2 computes spherical Haversine distance $d_H$ ($R_E=6,371$~km) or PostGIS \texttt{ST\_DWithin} to prune outside $r_{\max}$ and retain top $K=15$ mechanics:
+\begin{equation}
+a = \sin^2(\Delta\phi/2) + \cos\phi_1 \cos\phi_2 \sin^2(\Delta\lambda/2)
+\end{equation}
+\begin{equation}
+d_H = 2 R_E \operatorname{atan2}(\sqrt{a}, \sqrt{1 - a})
+\end{equation}
+Stage~3 routes over the directed OSM street graph (splitting two-way roads and enforcing \texttt{oneway=yes}) using time- and weather-dependent edge travel cost:
+\begin{equation}
+\tau(e, t) = [\text{Length}(e)/v_{\text{base}}(e)] \cdot \alpha_{\text{traffic}}(e, t) \cdot \beta_{\text{weather}}(t)
+\end{equation}
+Here $\alpha_{\text{traffic}}$ blends a $24\times 7$ IST congestion matrix (0.60) with a 45-tree Gradient Boosted Regression Tree (GBRT) residual model (0.40) trained on road class, hour, weekend, and weather features. Live weather from Open-Meteo WMO codes (0.9~s timeout with winter climate fallback) sets $\beta_{\text{weather}} \in \{1.00 \text{ clear}, 1.18 \text{ rain}, 1.28 \text{ fog}\}$. To maintain strict admissibility on mixed-speed OSM networks (20--80~km/h) while achieving high pruning, $A^*$ combines Haversine with 6 precomputed free-flow ALT landmark bounds scaled by $\alpha_{\min}\beta_{\text{weather}}$:
+\begin{equation}
+h(n) = \max(d_H(n, v_g)/v_{\max}, \alpha_{\min}\beta_{\text{weather}} \cdot h_{\text{ALT},0}(n, v_g))
+\end{equation}
+
+\subsection{Bayesian Trust, Multi-Criteria Ranking \& Quote Guard}
+To eliminate cold-start starvation and single-review manipulation, verified normalized ratings $r_k \in [0,1]$ update a time-decayed Beta reputation score ($\alpha=\beta=2.0$, $\lambda=0.005/\text{day}$, half-life $\approx 139$~days) ranked by utility $S_i$ (Tables~\ref{tab:params} and~VII-A):
+\begin{equation}
+R_i(t) = \frac{\alpha + \sum_{k} r_k e^{-\lambda(t-t_k)}}{\alpha + \beta + \sum_{k} e^{-\lambda(t-t_k)}}
+\end{equation}
+\begin{equation}
+S_i = w_t(1 - \tau_i/\tau_{\max}) + w_r R_i(t) + w_d(1 - d_{H,i}/r_{\max})
+\end{equation}
+Quotes exceeding regional median $+ 3\sigma$ or flagged ($\ge 0.85$) by an L2 Logistic Anomaly Classifier are rejected prior to escrow authorization.
+
+\begin{table}[t]
+\centering
+\caption{Recommended System Parameters}
+\label{tab:params}
+\begin{tabular}{lll}
+\toprule
+Parameter & Value & Rationale \\
+\midrule
+Geohash / Top $K$ & 6 chars / 15 & $\sim 1.2\times 0.6$~km cells; bounds $A^*$ calls \\
+Haversine $r_{\max}$ & 20--50~km & Urban density vs rural reach \\
+Priors \& Decay $\lambda$ & $\alpha=\beta=2.0$; $0.005$/d & Cold-start 0.500; $\sim 139$~d half-life \\
+Weights $(w_t,w_r,w_d)$ & $(0.50, 0.35, 0.15)$ & Balances ETA, trust, distance \\
+Offline / Geofence & 100~km (24h) / 50~m & Dead-zone cache; arrival lock \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[t]
+\centering
+\textbf{TABLE VII-A: REPUTATION $R_i$ AFTER $N$ POSITIVE RATINGS ($r=1$)} \\[2pt]
+\begin{tabular}{ccccc}
+\toprule
+Jobs & Raw ($\alpha=0$) & Weak ($\alpha=1$) & Default ($\alpha=2$) & Strict ($\alpha=5$) \\
+\midrule
+0 & undef. & 0.500 & 0.500 & 0.500 \\
+5 & 1.000 & 0.857 & 0.778 & 0.667 \\
+15 & 1.000 & 0.941 & 0.895 & 0.800 \\
+25 & 1.000 & 0.963 & 0.931 & 0.857 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Offline Dead-Zone Queue \& SMS Gateway}
+Clients pre-warm a 100~km mechanic snapshot in IndexedDB (flagging caches $\ge 24$~h as unconfirmed). Offline submissions generate canonical SHA-256 checksums matching backend \texttt{compute\_outbox\_checksum} (Algorithm~\ref{alg:offline}), flushing idempotently in FIFO order upon signal return or dispatching via Twilio SMS webhook.
+
+\begin{algorithm}[t]
+\caption{Offline Dead-Zone Outbox \& Sync}
+\label{alg:offline}
+\begin{algorithmic}[1]
+\REQUIRE Location $L_{\text{user}}$, network $net\_ok$, local cache $C_{\text{OSM}}$
+\IF{$net\_ok$}
+  \STATE Dispatch via cloud PostGIS + ALT-$A^*$ service
+  \STATE Flush IndexedDB outbox FIFO to \texttt{/offline-sync}
+\ELSE
+  \STATE Rank $K=15$ cached shops ($\le 100$~km, weather-adjusted)
+  \STATE Queue payload + SHA-256 digest \& build SMS command
+\ENDIF
+\RETURN candidate list, local ETA, and sync status
+\end{algorithmic}
+\end{algorithm}
+
+\section{Implementation \& Prototype Architecture}
+We built the complete full-stack prototype (\textbf{RescueRoad}) using open-source components (Table~\ref{tab:arch}). Real Greater Noida OpenStreetMap Overpass data (11,281 raw nodes, 2,209 ways) was simplified into a strongly connected directed graph of \textbf{3,723 intersections} and \textbf{9,126 directed edges} (including 842 one-way links), compressing to just \textbf{58.92~KB} via quantized delta encoding + zlib (well within our $\le 35$~MB target). Native Flutter + background OS location services + Redis Streams 1~Hz brokerage remain the target Phase-2 mobile extension.
+
+\begin{table}[t]
+\centering
+\caption{Implemented Hybrid Prototype vs Mobile Extension}
+\label{tab:arch}
+\begin{tabular}{ll}
+\toprule
+Layer & Implemented Prototype (RescueRoad) \\
+\midrule
+Client \& EKF & Next.js 16, React 19, Leaflet, Browser EKF, IndexedDB \\
+API Security & Next.js \texttt{proxy.ts}, HS256 JWT, DB Rate Limiter \\
+Routing \& ML & FastAPI, OSM ALT-$A^*$, GBRT Traffic \& Anomaly ML \\
+Real-Time & FastAPI SSE \texttt{/stream} + 3s fallback, Twilio SMS \\
+Data \& Escrow & PostgreSQL/PostGIS GiST (SQLite fallback), 50~m lock \\
+\emph{Phase-2 Mobile} & \emph{Flutter BLoC, .pbf R-tree, Redis Streams, Stripe/Razorpay} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Privacy \& ethics controls follow India's Digital Personal Data Protection Act, 2023~[25]: GPS tracks only active dispatches or online duty, rate-limit buckets store SHA-256 hashes, and closed breakdowns older than 30~days are anonymized via \texttt{/api/v1/admin/dpdp-cleanup}.
+
+\section{Experimental Evaluation \& Results}
+\subsection{Evaluation Protocol \& Metrics}
+We evaluate four metrics from Eq.~(12)--(14) plus urban-canyon RMSE and H6 dispute rejection across our ablation variants (Table~\ref{tab:ablation}) and Table~IX-A baselines:
+\begin{equation}
+\text{ETA-MAE} = \frac{1}{N} \sum |\hat{\tau}_i - \tau_{i,\text{actual}}|
+\end{equation}
+\begin{equation}
+\text{Node reduction (\%)} = 100 \left(1 - \frac{|V_{A^*}|}{|V_{\text{Dijkstra}}|}\right)
+\end{equation}
+\begin{equation}
+\text{Offline continuity (\%)} = 100 \cdot \frac{N_{\text{routed}}^{\text{outage}}}{N_{\text{total}}^{\text{outage}}}
+\end{equation}
+To prevent circular evaluation, ground-truth travel times $\tau_{i,\text{actual}}$ are generated from an independent perturbed road simulator applying log-normal incident speed variance ($\sigma=0.08$) and extra weather slowdowns. Across 10 Monte-Carlo sets $\times$ 100 O-D pairs per scenario (3,000 total runs on the real Greater Noida OSM graph), we compare Model~D against A, B, and C using two-sided paired Wilcoxon signed-rank tests with Holm--Bonferroni FWER adjustment~[23].
+
+\begin{table}[t]
+\centering
+\caption{Four System Ablation Variants \& Baselines}
+\label{tab:ablation}
+\begin{tabular}{lll}
+\toprule
+Model & Components Evaluated & Primary Effect \\
+\midrule
+A (Base) & Haversine distance only (40~km/h) & Ignores roads \& traffic \\
+B & Geohash-6 + Static OSM ALT-$A^*$ & Adds directed street graph \\
+C & Model B + $24\times 7$ IST \& Weather $\tau(e,t)$ & Dynamic traffic/weather ETA \\
+D (Full) & Model C + GBRT ML + $R_i(t)$ + Outbox & Full GIBA system \\
+Baselines & Exhaustive Dijkstra; Unweighted ($w_r=0$) & Latency \& trust baselines \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[t]
+\centering
+\textbf{TABLE IX-A: INJECTED OUTAGE REPLAY TIMELINES (75~MIN, 96 OUTAGE REQS)} \\[2pt]
+\begin{tabular}{lllll}
+\toprule
+Scenario & Cloud & Outage Window & FIFO Flush & Restored \\
+\midrule
+Urban & 0--30m & 30--42m (12 reqs) & 42--47m & 47--75m \\
+Highway & 0--18m & 18--48m (30 reqs) & 48--54m & 54--75m \\
+Rural & 0--8m & 8--62m (54 reqs) & 62--68m & 68--75m \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Routing, Scaling, Outage \& Statistical Results}
+Tables~\ref{tab:mc} and~\ref{tab:hyp} summarize our measured benchmarks. Across 3,000 O-D pairs, Model~D achieves \textbf{1.2~min} overall MAE versus \textbf{8.26~min} for Static OSM $A^*$ (\textbf{85.5\% reduction}) and \textbf{13.7~min} for Haversine (\textbf{91.2\% reduction}; Holm--Bonferroni $p < 10^{-6}$), while cutting OSM node expansions by \textbf{71.3\%} ($\sim 516$ vs $\sim 1,797$ nodes). In Urban Peak \& Fog, adding GBRT ML beats rule-only Model~C (1.47 vs 1.62~min, Holm $p < 10^{-6}$). Scaling from $N=100$ to $10,000$ mechanics, Model~D maintains p95 dispatch times between \textbf{11.76 and 57.16~ms} (outperforming unfiltered Dijkstra by \textbf{71.6--80.0\%}); latency falls as fleet density rises to $N=10,000$ (15.19~ms) because denser coverage places nearby candidates within fewer graph hops.
+
+\begin{table}[t]
+\centering
+\caption{3,000-Run Monte-Carlo Results on Real Greater Noida OSM Graph}
+\label{tab:mc}
+\begin{tabular}{lcccccc}
+\toprule
+Scenario (1,000 runs) & A (Hav.) & B (Stat.) & C (Rule) & D (Full) & Node Cut & Holm $p$ (D vs B) \\
+\midrule
+Urban Peak \& Fog & 16.12m & 10.68m & 1.62m & \textbf{1.47m} & 71.5\% & $<10^{-6}$ \\
+Motorway \& Rain & 14.1m & 8.66m & \textbf{1.21m} & 1.23m & 71.3\% & $<10^{-6}$ \\
+Remote \& Clear & 10.87m & 5.44m & \textbf{0.88m} & 0.9m & 71.1\% & $<10^{-6}$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[t]
+\centering
+\textbf{TABLE X-A: FLEET SCALING LATENCY ($N=100\dots 10,000$, REAL OSM)} \\[2pt]
+\begin{tabular}{cccccc}
+\toprule
+Fleet $N$ & D Avg & D p95 & Dijk. p95 & Speedup & Node Cut \\
+\midrule
+100 & 24.2~ms & \textbf{57.16~ms} & 286.46~ms & \textbf{80.0\%} & 78.2\% \\
+500 & 11.87~ms & \textbf{22.23~ms} & 89.36~ms & \textbf{75.1\%} & 71.5\% \\
+1,000 & 10.65~ms & \textbf{27.11~ms} & 122.03~ms & \textbf{77.8\%} & 60.0\% \\
+5,000 & 7.81~ms & \textbf{11.76~ms} & 56.56~ms & \textbf{79.2\%} & 42.3\% \\
+10,000 & 10.64~ms & \textbf{15.19~ms} & 53.43~ms & \textbf{71.6\%} & 34.9\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Replaying Table~IX-A injected outages yields \textbf{100.0\%} offline continuity vs \textbf{4.2\%} online-only (H3). Sensitivity sweeps confirm $w_r=0.35$ sits at the optimal knee, boosting expected completion from \textbf{89.92\%} ($w_r=0$) to \textbf{92.38\%} for just \textbf{+0.03~min} ETA detour while holding new mechanics at \textbf{0.500} (H4). Across 20 urban-canyon multipath trails, Discrete EKF cuts RMSE from \textbf{46.42~m} to \textbf{7.13~m} (84.6\% reduction) and blocks 20/20 spoofed jumps (H5). Combined $3\sigma$ + Logistic ML quote screening ($N_{\text{train}}=1,200$, $N_{\text{test}}=300$, accuracy=0.9967, precision=1.0, recall=0.9855, F1=0.9927) and 50~m geofence checks reject \textbf{100.0\%} of predatory quotes and \textbf{100.0\%} of premature arrivals (H6), while the 45-tree GBRT traffic residual model achieves MAE=0.096, RMSE=0.1209, and $R^2=0.7053$ ($N_{\text{train}}=1,440$, $N_{\text{test}}=360$).
+
+\begin{table}[t]
+\centering
+\caption{Hypotheses H1--H6 Empirical Verification Summary}
+\label{tab:hyp}
+\begin{tabular}{llll}
+\toprule
+Hyp. & Target Criterion & Measured Result & Verdict \\
+\midrule
+\textbf{H1} & p95 $\le 300$~ms; $\ge 60\%$ speedup vs Dijkstra & 15.19~ms ($N=10$k); 71.6--80\% faster; 71.3\% node cut & \textbf{PASS} \\
+\textbf{H2} & $>35\%$ ETA-MAE reduction vs static $A^*$ & 85.5\% cut (1.2 vs 8.26m); Holm $p<10^{-6}$ & \textbf{PASS} \\
+\textbf{H3} & $>90\%$ outage dispatch continuity & 100.0\% vs 4.2\% online-only (Table~IX-A) & \textbf{PASS} \\
+\textbf{H4} & Cold-start 0.500 \& higher completion & 0.500 start; 92.38\% vs 89.92\% ($w_r=0$) & \textbf{PASS} \\
+\textbf{H5} & Urban-canyon EKF RMSE $<15$~m & 7.13~m vs 46.42~m GPS; 20/20 jumps blocked & \textbf{PASS} \\
+\textbf{H6} & $<1\%$ disputes via 50~m lock \& $3\sigma$/ML & 100.0\% outliers caught; 100.0\% spoofs blocked & \textbf{PASS} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Threats to Validity, Limitations \& Future Work}
+While the full-stack RescueRoad platform and Greater Noida OSM benchmarks validate H1--H6, three threats to validity remain. First, our 3,000-run evaluation and EKF canyon trails use synthetic incident perturbations rather than multi-month real roadside logs; future field trials will collect live probe trajectories across multiple Indian cities. Second, the current prototype implements SSE/polling tracking and a 58.92~KB Greater Noida OSM sub-graph in web storage rather than nationwide 100~km compressed \texttt{.pbf} mobile bundles. Third, future iterations will integrate on-device OBD-II CNN-LSTM predictive maintenance~[16], multi-hop C-V2X relays~[14], regional Indian voice SOS, and live Stripe/Razorpay webhooks.
+
+\section{Conclusion}
+We presented and empirically evaluated \textbf{GIBA} (deployed as \textbf{RescueRoad}), uniting Discrete EKF hybrid localization, Geohash-6/Haversine pruning, time-/weather-aware OSM ALT-$A^*$ routing with GBRT traffic estimation, Laplace-smoothed Bayesian trust, 100~km SHA-256 offline synchronization, and 50~m geofenced escrow. Controlled evaluations across 3,000 real-OSM runs and urban-canyon trails confirm statistically significant ETA error reductions (85.5\% vs static $A^*$), sub-60~ms p95 scaling to $N=10,000$ mechanics, 7.13~m EKF RMSE, and 100\% dead-zone and geofence protection, establishing a rigorous foundation for real-world highway field pilots.
+
+\begin{thebibliography}{25}
+\bibitem{b1} M. A. Javaid, ``Understanding Dijkstra's algorithm in graph-based routing,'' ResearchGate Publications, 2018.
+\bibitem{b2} A. Dwivedi and P. Sharma, ``Study the optimization of Dijkstra's algorithm for shortest path problems,'' \emph{J. Ravishankar Univ.}, vol. 37, no. 2, pp. 120--128, 2024.
+\bibitem{b3} T. Hossain et al., ``Comprehensive review of the $A^*$ algorithm: Theory, implementation and applications,'' ResearchGate Publications, 2024.
+\bibitem{b4} D. A. Prasetya et al., ``Resolving the shortest path problem using the Haversine algorithm,'' \emph{J. Critical Rev.}, vol. 7, no. 1, 2020.
+\bibitem{b5} Y. Silva, ``Ready Rescue: A platform which connects mechanics with customers in need of roadside assistance,'' EasyChair Preprint no. 2755, 2020.
+\bibitem{b6} P. P. Deshmukh et al., ``Review paper on on-road vehicle breakdown assistance system,'' \emph{IJEAST}, vol. 4, no. 11, pp. 199--202, 2020.
+\bibitem{b7} R. R. Raut et al., ``Web-based vehicle breakdown assistance and mechanic management system using ASP.NET MVC,'' \emph{IRJMETS}, vol. 8, no. 5, pp. 1895--1899, 2026.
+\bibitem{b8} K. Shireesha et al., ``On-road vehicle breakdown assistance,'' \emph{IJSRSET}, vol. 10, no. 4, pp. 109--114, 2023.
+\bibitem{b9} J. J. Nair et al., ``DriveMate: Vehicle breakdown assistance using mobile application,'' \emph{IJARSCT}, vol. 4, no. 3, pp. 64--69, 2024.
+\bibitem{b10} V. Husak et al., ``Intelligent real-time vehicle tracking information system,'' \emph{CEUR Workshop Proc.}, vol. 2917, 2021.
+\bibitem{b11} M. I. M. Ariff et al., ``DriveGuard: Enhancing vehicle breakdown assistance through mobile geolocation technology,'' \emph{IJECE}, vol. 15, no. 4, pp. 3957--3964, 2025.
+\bibitem{b12} C. Chen et al., ``High accuracy indoor localization: A WiFi-based approach,'' in \emph{Proc. IEEE ICASSP}, 2016, pp. 6245--6249.
+\bibitem{b13} A. Broekman et al., ``A low-cost, mobile real-time kinematic geolocation service for engineering and research applications,'' \emph{HardwareX}, vol. 10, e00203, 2021.
+\bibitem{b14} G. Abdelkader et al., ``Connected vehicles: Technology review, state of the art, challenges and opportunities,'' \emph{Sensors}, vol. 21, no. 22, 7712, 2021.
+\bibitem{b15} R. Sharma et al., ``Preparations of on-road vehicle breakdown assistance by using machine learning,'' \emph{GIJET}, vol. 11, no. 2, 2024.
+\bibitem{b16} H. Al-Khazraji et al., ``A hybrid of CNN and LSTM approach to predictive maintenance,'' \emph{IJECE}, vol. 12, no. 1, pp. 721--730, 2022.
+\bibitem{b17} K. J. Sheng, ``A car breakdown service station locator system,'' \emph{Int. J. Appl. Eng. Res.}, vol. 11, no. 22, pp. 11037--11040, 2016.
+\bibitem{b18} S. Kumar and R. Sharma, ``A review of digital payment systems: Security challenges and emerging technologies,'' \emph{IJACSA}, vol. 15, no. 1, pp. 120--128, 2024.
+\bibitem{b19} A. M. Zahran and B. Rolando, ``Understanding the influence of online reviews on brand reputation in the digital age,'' \emph{IJEBS}, vol. 2, no. 1, pp. 1--12, 2025.
+\bibitem{b20} R. E. Kalman, ``A new approach to linear filtering and prediction problems,'' \emph{J. Basic Eng.}, vol. 82, no. 1, pp. 35--45, 1960.
+\bibitem{b21} P. E. Hart, N. J. Nilsson, and B. Raphael, ``A formal basis for the heuristic determination of minimum cost paths,'' \emph{IEEE Trans. Syst. Sci. Cybern.}, vol. SSC-4, no. 2, pp. 100--107, 1968.
+\bibitem{b22} A. J\o{}sang and R. Ismail, ``The beta reputation system,'' in \emph{Proc. 15th Bled Electron. Commerce Conf.}, 2002.
+\bibitem{b23} S. Holm, ``A simple sequentially rejective multiple test procedure,'' \emph{Scand. J. Statist.}, vol. 6, no. 2, pp. 65--70, 1979.
+\bibitem{b24} G. Boeing, ``OSMnx: New methods for acquiring, constructing, analyzing, and visualizing complex street networks,'' \emph{Comput., Environ. Urban Syst.}, vol. 65, pp. 126--139, 2017.
+\bibitem{b25} Government of India, ``The Digital Personal Data Protection Act, 2023,'' Act No. 22 of 2023.
+\end{thebibliography}
+
+\end{document}

@@ -203,6 +203,7 @@ export function EvaluationDashboardClient({
                 <TableHead>ETA-MAE</TableHead>
                 <TableHead>Offline Continuity</TableHead>
                 <TableHead>Cold-Start R₀</TableHead>
+                <TableHead>Holm p vs D</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -239,12 +240,95 @@ export function EvaluationDashboardClient({
                   <TableCell className="font-mono text-xs">{m.eta_mae_min} min</TableCell>
                   <TableCell className="font-mono text-xs">{m.offline_continuity_pct}%</TableCell>
                   <TableCell className="font-mono text-xs">{m.cold_start_score.toFixed(3)}</TableCell>
+                  <TableCell className="font-mono text-xs">
+                    {m.holm_p_vs_d != null ? m.holm_p_vs_d : '—'}
+                  </TableCell>
                 </TableRow>
               ))}
             </TableBody>
           </Table>
         </CardContent>
       </Card>
+
+      {/* Real OSM Graph, EKF Sensor Fusion, ML Models & Sensitivity Sweep */}
+      {data.ekf_ml_telemetry && (
+        <div className="grid gap-6 lg:grid-cols-12">
+          <Card className="lg:col-span-6">
+            <CardHeader>
+              <CardTitle>Real OSM Graph, EKF H5 &amp; Trained ML Telemetry</CardTitle>
+              <CardDescription>
+                Live Greater Noida OSM street routing, urban-canyon EKF localization, and pure-Python ML metrics.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="grid grid-cols-2 gap-3 text-sm">
+              <div className="rounded-lg border p-3">
+                <div className="text-xs text-muted-foreground">OSM Directed Street Graph</div>
+                <div className="font-bold mt-1">
+                  {data.ekf_ml_telemetry.osm_graph_nodes.toLocaleString()} nodes /{' '}
+                  {data.ekf_ml_telemetry.osm_graph_edges.toLocaleString()} edges
+                </div>
+              </div>
+              <div className="rounded-lg border p-3">
+                <div className="text-xs text-muted-foreground">EKF H5 Urban Canyon RMSE</div>
+                <div className="font-bold text-emerald-600 mt-1">
+                  {data.ekf_ml_telemetry.ekf_fused_rmse_m} m vs {data.ekf_ml_telemetry.gps_only_rmse_m} m GPS
+                </div>
+                <div className="text-xs text-muted-foreground">
+                  {data.ekf_ml_telemetry.outliers_rejected}/{data.ekf_ml_telemetry.outliers_injected} jumps blocked
+                </div>
+              </div>
+              <div className="rounded-lg border p-3">
+                <div className="text-xs text-muted-foreground">GBRT ML Traffic Predictor</div>
+                <div className="font-bold mt-1">
+                  MAE {data.ekf_ml_telemetry.ml_traffic_mae ?? '—'} • R² {data.ekf_ml_telemetry.ml_traffic_r2 ?? '—'}
+                </div>
+              </div>
+              <div className="rounded-lg border p-3">
+                <div className="text-xs text-muted-foreground">Quote Anomaly ML + 50 m Lock</div>
+                <div className="font-bold mt-1">
+                  F1 {data.ekf_ml_telemetry.ml_quote_f1 ?? '—'} • {data.ekf_ml_telemetry.h6_predatory_caught_pct}% caught
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+
+          {data.sensitivity_sweep && data.sensitivity_sweep.length > 0 && (
+            <Card className="lg:col-span-6">
+              <CardHeader>
+                <CardTitle>Reputation Weight Sensitivity (wᵣ ∈ [0, 1])</CardTitle>
+                <CardDescription>
+                  Trade-off between predicted ETA delay and mechanic reliability across trust weights.
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>wᵣ</TableHead>
+                      <TableHead>Expected Completion</TableHead>
+                      <TableHead>ETA Penalty</TableHead>
+                      <TableHead>Cold-Start R₀</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {data.sensitivity_sweep.map((pt) => (
+                      <TableRow
+                        key={pt.wr}
+                        className={pt.wr === 0.35 ? 'bg-blue-50/70 dark:bg-blue-950/20 font-medium' : undefined}
+                      >
+                        <TableCell className="font-mono text-xs">{pt.wr.toFixed(2)}</TableCell>
+                        <TableCell className="font-mono text-xs">{pt.expected_completion_pct}%</TableCell>
+                        <TableCell className="font-mono text-xs">+{pt.avg_eta_penalty_min} min</TableCell>
+                        <TableCell className="font-mono text-xs">{pt.cold_start_fairness.toFixed(3)}</TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </CardContent>
+            </Card>
+          )}
+        </div>
+      )}
 
       {/* Scenario Routing Table + Hypotheses */}
       <div className="grid gap-6 lg:grid-cols-12">

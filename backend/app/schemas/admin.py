@@ -16,6 +16,8 @@ class AblationModelMetric(BaseModel):
     eta_mae_min: float
     offline_continuity_pct: float
     cold_start_score: float
+    wilcoxon_p_vs_d: float | None = None
+    holm_p_vs_d: float | None = None
 
 
 class ScenarioComparisonMetric(BaseModel):
@@ -25,9 +27,32 @@ class ScenarioComparisonMetric(BaseModel):
     haversine_eta_min: float
     static_astar_eta_min: float
     gistall_eta_min: float
+    ground_truth_eta_min: float = 0.0
     astar_nodes: int
     dijkstra_nodes: int
     node_reduction_pct: float
+
+
+class SensitivityPoint(BaseModel):
+    wr: float
+    expected_completion_pct: float
+    avg_eta_penalty_min: float
+    cold_start_fairness: float
+
+
+class EkfMlTelemetry(BaseModel):
+    gps_only_rmse_m: float
+    ekf_fused_rmse_m: float
+    rmse_reduction_pct: float
+    outliers_rejected: int
+    outliers_injected: int
+    ml_traffic_mae: float | None = None
+    ml_traffic_r2: float | None = None
+    ml_quote_f1: float | None = None
+    h6_predatory_caught_pct: float = 100.0
+    h6_false_arrivals_blocked_pct: float = 100.0
+    osm_graph_nodes: int = 0
+    osm_graph_edges: int = 0
 
 
 class HypothesisStatus(BaseModel):
@@ -68,6 +93,8 @@ class AdminEvaluationResponse(BaseModel):
     telemetry: PlatformRoleTelemetry
     ablation_models: list[AblationModelMetric]
     scenario_comparisons: list[ScenarioComparisonMetric]
+    sensitivity_sweep: list[SensitivityPoint] = []
+    ekf_ml_telemetry: EkfMlTelemetry | None = None
     hypotheses: list[HypothesisStatus]
     privacy: PrivacyComplianceStatus
     benchmark_sample_size: int

@@ -74,76 +74,108 @@ export function CustomerTrackingView({
   const lastRouteFetchRef = useRef<string>('')
   const router = useRouter()
 
-  // Live poll breakdown + mechanic coordinates every 3s
+  // Real-time SSE stream with seamless 3s polling fallback
   useEffect(() => {
     if (request.status === 'COMPLETED' || request.status === 'CANCELLED') return
 
-    const interval = setInterval(async () => {
-      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return
-      try {
-        const res = await fetch(`/api/backend/api/v1/breakdowns/${initialRequest.id}`, {
-          cache: 'no-store',
-        })
-        if (!res.ok) return
-        const updated: BreakdownRequest = await res.json()
-
-        // Detect movement
-        if (
-          updated.provider_latitude != null &&
-          updated.provider_longitude != null
-        ) {
-          const prev = prevMechPosRef.current
-          if (prev) {
-            const movedMeters = haversineMeters(
-              prev.lat,
-              prev.lng,
-              updated.provider_latitude,
-              updated.provider_longitude
-            )
-            setIsMoving(movedMeters > 3)
-          }
-          prevMechPosRef.current = {
-            lat: updated.provider_latitude,
-            lng: updated.provider_longitude,
-          }
-          setLastUpdatedLabel(new Date().toLocaleTimeString())
+    const applyUpdate = (updated: BreakdownRequest) => {
+      if (
+        updated.provider_latitude != null &&
+        updated.provider_longitude != null
+      ) {
+        const prev = prevMechPosRef.current
+        if (prev) {
+          const movedMeters = haversineMeters(
+            prev.lat,
+            prev.lng,
+            updated.provider_latitude,
+            updated.provider_longitude
+          )
+          setIsMoving(movedMeters > 3)
         }
-
-        if (updated.status !== prevStatusRef.current) {
-          prevStatusRef.current = updated.status
-          switch (updated.status) {
-            case 'SEARCHING':
-              toast.info('Searching for nearby service providers...')
-              break
-            case 'PROVIDER_ASSIGNED':
-              toast.success('A mechanic has been assigned to your request!')
-              break
-            case 'PROVIDER_EN_ROUTE':
-              toast.info('Your mechanic is on the way!')
-              break
-            case 'ARRIVED':
-              toast.info('Your mechanic has arrived at your location!')
-              break
-            case 'IN_PROGRESS':
-              toast.info('Mechanic has started working on your vehicle.')
-              break
-            case 'COMPLETED':
-              toast.success('Request resolved successfully!')
-              break
-            case 'CANCELLED':
-              toast.error('This request has been cancelled.')
-              break
-          }
-          router.refresh()
+        prevMechPosRef.current = {
+          lat: updated.provider_latitude,
+          lng: updated.provider_longitude,
         }
-
-        setRequest(updated)
-      } catch {
-        // Ignore transient polling error
+        setLastUpdatedLabel(new Date().toLocaleTimeString())
       }
-    }, 3000)
 
-    return () => clearInterval(interval)
+      if (updated.status !== prevStatusRef.current) {
+        prevStatusRef.current = updated.status
+        switch (updated.status) {
+          case 'SEARCHING':
+            toast.info('Searching for nearby service providers...')
+            break
+          case 'PROVIDER_ASSIGNED':
+            toast.success('A mechanic has been assigned to your request!')
+            break
+          case 'PROVIDER_EN_ROUTE':
+            toast.info('Your mechanic is on the way!')
+            break
+          case 'ARRIVED':
+            toast.info('Your mechanic has arrived at your location!')
+            break
+          case 'IN_PROGRESS':
+            toast.info('Mechanic has started working on your vehicle.')
+            break
+          case 'COMPLETED':
+            toast.success('Request resolved successfully!')
+            break
+          case 'CANCELLED':
+            toast.error('This request has been cancelled.')
+            break
+        }
+        router.refresh()
+      }
+
+      setRequest(updated)
+    }
+
+    let eventSource: EventSource | null = null
+    let fallbackTimer: ReturnType<typeof setInterval> | null = null
+
+    const startPollingFallback = () => {
+      if (fallbackTimer) return
+      fallbackTimer = setInterval(async () => {
+        if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return
+        try {
+          const res = await fetch(`/api/backend/api/v1/breakdowns/${initialRequest.id}`, {
+            cache: 'no-store',
+          })
+          if (!res.ok) return
+          const updated: BreakdownRequest = await res.json()
+          applyUpdate(updated)
+        } catch {
+          // Ignore transient polling error
+        }
+      }, 3000)
+    }
+
+    if (typeof window !== 'undefined' && 'EventSource' in window) {
+      eventSource = new EventSource(
+        `/api/backend/api/v1/breakdowns/${initialRequest.id}/stream`
+      )
+      eventSource.onmessage = (evt) => {
+        try {
+          const parsed = JSON.parse(evt.data) as BreakdownRequest
+          applyUpdate(parsed)
+        } catch {
+          // Ignore malformed stream frame
+        }
+      }
+      eventSource.onerror = () => {
+        eventSource?.close()
+        eventSource = null
+        startPollingFallback()
+      }
+    } else {
+      startPollingFallback()
+    }
+
+    return () => {
+      eventSource?.close()
+      if (fallbackTimer) clearInterval(fallbackTimer)
+    }
   }, [initialRequest.id, request.status, router])
 
   // Fetch road route + ETA via OSRM when mechanic coordinates change

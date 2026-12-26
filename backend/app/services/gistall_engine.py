@@ -52,6 +52,7 @@ class AStarRouteResult:
     weather_factor: float
     astar_nodes_explored: int
     dijkstra_nodes_explored: int
+    used_real_osm: bool = False
 
 
 def encode_geohash(
@@ -157,10 +158,13 @@ def haversine_meters(lat1: float, lon1: float, lat2: float, lon2: float) -> floa
 def get_hourly_traffic_multiplier(
     road_env: str = "urban",
     current_time: datetime | None = None,
+    weather: str = "clear",
+    use_ml: bool = True,
 ) -> float:
     """
     Pre-computed 24x7 hourly congestion factor alpha_traffic(e, t) >= 1.0
-    reflecting Indian urban, motorway, and remote traffic profiles (Section VI).
+    blended with trained Gradient Boosted Regression Trees (GBRT) residual
+    prediction when enabled (Section VI).
     """
     now = current_time or datetime.now(timezone.utc)
     # Approximate IST (+05:30) local hour for Indian traffic peak windows
@@ -169,21 +173,32 @@ def get_hourly_traffic_multiplier(
     env = road_env if road_env in ROAD_ENV_PROFILES else "urban"
 
     if env == "remote":
-        return 1.12 if 18 <= ist_hour <= 22 else 1.05
-
-    if env == "motorway":
+        rule_alpha = 1.12 if 18 <= ist_hour <= 22 else 1.05
+    elif env == "motorway":
         if 8 <= ist_hour <= 11 or 17 <= ist_hour <= 21:
-            return 1.18 if is_weekend else 1.25
-        return 1.05
+            rule_alpha = 1.18 if is_weekend else 1.25
+        else:
+            rule_alpha = 1.05
+    else:
+        if (8 <= ist_hour <= 11 or 17 <= ist_hour <= 21) and not is_weekend:
+            rule_alpha = 1.65
+        elif 12 <= ist_hour <= 16 or (is_weekend and 11 <= ist_hour <= 21):
+            rule_alpha = 1.32
+        elif 22 <= ist_hour or ist_hour <= 6:
+            rule_alpha = 1.08
+        else:
+            rule_alpha = 1.20
 
-    # Urban peak-hour speed matrix (morning 8-11 IST, evening 17-21 IST)
-    if (8 <= ist_hour <= 11 or 17 <= ist_hour <= 21) and not is_weekend:
-        return 1.65
-    if 12 <= ist_hour <= 16 or (is_weekend and 11 <= ist_hour <= 21):
-        return 1.32
-    if 22 <= ist_hour or ist_hour <= 6:
-        return 1.08
-    return 1.20
+    if use_ml:
+        try:
+            from app.services.ml_predictor import predict_ml_traffic_multiplier
+
+            ml_alpha = predict_ml_traffic_multiplier(env, weather, now)
+            if ml_alpha is not None:
+                return round(0.60 * rule_alpha + 0.40 * ml_alpha, 3)
+        except Exception:
+            pass
+    return rule_alpha
 
 
 def compute_astar_road_eta(
@@ -194,15 +209,16 @@ def compute_astar_road_eta(
     road_env: str = "urban",
     weather: str = "clear",
     current_time: datetime | None = None,
+    use_osm_graph: bool = True,
 ) -> AStarRouteResult:
     """
-    Execute admissible time-aware A* over a directed corridor road graph connecting
-    the mechanic (start) to the breakdown location (goal) using Eq. (8)-(9), and
-    measure explored nodes against Dijkstra for Eq. (13).
+    Execute admissible time-aware A* over the real Greater Noida directed OSM
+    street network (when coordinates lie inside its bounds) or fallback corridor
+    graph using Eq. (8)-(9), and measure explored nodes vs Dijkstra for Eq. (13).
     """
     env = road_env if road_env in ROAD_ENV_PROFILES else "urban"
     profile = ROAD_ENV_PROFILES[env]
-    alpha_traffic = get_hourly_traffic_multiplier(env, current_time)
+    alpha_traffic = get_hourly_traffic_multiplier(env, current_time, weather=weather)
     beta_weather = WEATHER_MULTIPLIERS.get(weather.lower(), 1.00)
 
     straight_km = haversine_meters(start_lat, start_lng, goal_lat, goal_lng) / 1000.0
@@ -214,7 +230,42 @@ def compute_astar_road_eta(
             weather_factor=round(beta_weather, 2),
             astar_nodes_explored=1,
             dijkstra_nodes_explored=1,
+            used_real_osm=False,
         )
+
+    if use_osm_graph:
+        try:
+            from app.services.osm_graph import get_osm_graph
+
+            osm = get_osm_graph()
+            if osm is not None and osm.contains(start_lat, start_lng) and osm.contains(goal_lat, goal_lng):
+                t_mults = {
+                    "urban": get_hourly_traffic_multiplier("urban", current_time, weather=weather),
+                    "motorway": get_hourly_traffic_multiplier("motorway", current_time, weather=weather),
+                    "remote": get_hourly_traffic_multiplier("remote", current_time, weather=weather),
+                }
+                osm_res = osm.route(
+                    start_lat,
+                    start_lng,
+                    goal_lat,
+                    goal_lng,
+                    traffic_multipliers=t_mults,
+                    weather_factor=beta_weather,
+                    static_mode=False,
+                    measure_dijkstra=True,
+                )
+                if osm_res is not None:
+                    return AStarRouteResult(
+                        eta_minutes=round(max(1.0, osm_res.eta_minutes), 1),
+                        road_distance_km=round(osm_res.road_distance_km, 2),
+                        traffic_factor=round(alpha_traffic, 2),
+                        weather_factor=round(beta_weather, 2),
+                        astar_nodes_explored=osm_res.astar_nodes_explored,
+                        dijkstra_nodes_explored=osm_res.dijkstra_nodes_explored,
+                        used_real_osm=True,
+                    )
+        except Exception:
+            pass
 
     v_base = profile["v_base_kmh"]
     v_max = profile["v_max_kmh"]

@@ -69,11 +69,23 @@ async function proxyRequest(
       return new NextResponse(null, { status: 204 })
     }
 
+    const upstreamContentType = upstream.headers.get('content-type') || 'application/json'
+    if (upstreamContentType.includes('text/event-stream') && upstream.body) {
+      return new NextResponse(upstream.body, {
+        status: upstream.status,
+        headers: {
+          'Content-Type': 'text/event-stream',
+          'Cache-Control': 'no-cache',
+          Connection: 'keep-alive',
+        },
+      })
+    }
+
     const responseText = await upstream.text()
     return new NextResponse(responseText, {
       status: upstream.status,
       headers: {
-        'Content-Type': upstream.headers.get('content-type') || 'application/json',
+        'Content-Type': upstreamContentType,
       },
     })
   } catch (err) {

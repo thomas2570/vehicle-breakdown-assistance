@@ -52,6 +52,7 @@ import {
   getSimulateOffline,
   setSimulateOffline,
 } from '@/lib/offline/deadzone-store'
+import { BrowserEkfSmoother } from '@/lib/geo/ekf'
 
 interface NearbyMechanicItem {
   id: string
@@ -140,6 +141,7 @@ export default function RequestHelpPage() {
   const [queuedOfflineItem, setQueuedOfflineItem] = useState<OfflineOutboxItem | null>(null)
   const lastRegionalCacheRef = useRef<{ lat: number; lng: number; ts: number } | null>(null)
   const locationRef = useRef<{ lat: number; lng: number } | null>(null)
+  const ekfRef = useRef<BrowserEkfSmoother | null>(null)
 
   const effectiveOnline = browserOnline && !simOffline
 
@@ -266,9 +268,17 @@ export default function RequestHelpPage() {
       if ('geolocation' in navigator) {
         navigator.geolocation.getCurrentPosition(
           async (position) => {
+            if (!ekfRef.current) {
+              ekfRef.current = new BrowserEkfSmoother()
+            }
+            const smoothed = ekfRef.current.update(
+              position.coords.latitude,
+              position.coords.longitude,
+              position.coords.accuracy || 15
+            )
             const coords = {
-              lat: position.coords.latitude,
-              lng: position.coords.longitude,
+              lat: smoothed.latitude,
+              lng: smoothed.longitude,
             }
             setLocation(coords)
             setLocationSource('gps')
