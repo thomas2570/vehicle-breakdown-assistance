@@ -123,6 +123,32 @@ function RecenterHelper({
   return null
 }
 
+function ResizeInvalidator() {
+  const map = useMap()
+
+  useEffect(() => {
+    const container = map.getContainer()
+    if (!container) return
+    const invalidate = () => {
+      map.invalidateSize({ animate: false })
+    }
+    const timer = window.setTimeout(invalidate, 120)
+    let observer: ResizeObserver | null = null
+    if (typeof ResizeObserver !== 'undefined') {
+      observer = new ResizeObserver(invalidate)
+      observer.observe(container)
+    }
+    window.addEventListener('orientationchange', invalidate)
+    return () => {
+      window.clearTimeout(timer)
+      observer?.disconnect()
+      window.removeEventListener('orientationchange', invalidate)
+    }
+  }, [map])
+
+  return null
+}
+
 export default function Map({
   center,
   zoom = 13,
@@ -131,7 +157,7 @@ export default function Map({
   markers = [],
   routeCoordinates,
   fitBoundsToMarkers = false,
-  heightClassName = 'min-h-[400px]',
+  heightClassName = 'h-full min-h-0',
 }: MapProps) {
   const safeCenter: [number, number] =
     Number.isFinite(center[0]) && Number.isFinite(center[1])
@@ -152,16 +178,23 @@ export default function Map({
   )
 
   return (
-    <div className="w-full h-full rounded-xl overflow-hidden border border-border/50 shadow-sm relative z-0">
+    <div
+      className={`w-full h-full rounded-xl overflow-hidden border border-border/50 shadow-sm relative z-0 ${
+        interactive ? '' : 'touch-pan-y'
+      }`}
+    >
       <MapContainer
         center={safeCenter}
         zoom={zoom}
         scrollWheelZoom={interactive}
         dragging={interactive}
+        doubleClickZoom={interactive}
+        touchZoom={interactive}
         zoomControl={interactive}
         attributionControl={interactive}
         className={`w-full h-full ${heightClassName}`}
       >
+        <ResizeInvalidator />
         <TileLayer
           attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
           url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
