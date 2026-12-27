@@ -65,6 +65,7 @@ interface NearbyMechanicItem {
   current_lat: number
   current_lng: number
   phone?: string
+  is_available?: boolean
   geohash?: string | null
   bayesian_trust?: number
   completed_jobs?: number
@@ -103,6 +104,7 @@ function mapProviderToUi(p: NearbyProvider): NearbyMechanicItem {
     current_lat: p.latitude,
     current_lng: p.longitude,
     phone: p.phone,
+    is_available: p.is_available,
     geohash: p.geohash ?? null,
     bayesian_trust: p.bayesian_trust,
     completed_jobs: p.completed_jobs,
@@ -169,11 +171,10 @@ export default function RequestHelpPage() {
           latitude: String(lat),
           longitude: String(lng),
           radius_km: '100',
-          road_env: rEnv === 'auto' && envSnapshot?.road_env ? envSnapshot.road_env : rEnv,
-          weather: wCond === 'auto' && envSnapshot?.weather ? envSnapshot.weather : wCond,
+          limit: '100',
         })
         const res = await fetch(
-          `/api/backend/api/v1/location/nearby-providers?${params.toString()}`,
+          `/api/backend/api/v1/location/offline-directory?${params.toString()}`,
           { cache: 'no-store' },
         )
         if (res.ok) {
@@ -488,7 +489,13 @@ export default function RequestHelpPage() {
       })
       setQueuedOfflineItem(item)
       setSubmitting(false)
-      toast.success('Saved offline — will auto-dispatch when signal returns.')
+      if (item.wasUpdated) {
+        toast.info(
+          'Already queued offline for this vehicle & issue — updated existing request instead of creating a duplicate.'
+        )
+      } else {
+        toast.success('Saved offline — will auto-dispatch when signal returns.')
+      }
     }
 
     const isOfflineNow =
@@ -762,20 +769,27 @@ export default function RequestHelpPage() {
               </div>
 
               {nearbyMechanics.length > 0 ? (
-                <div className="grid gap-2 sm:grid-cols-2">
+                <div className="grid gap-2 sm:grid-cols-2 max-h-[420px] overflow-y-auto pr-1">
                   {nearbyMechanics.map((m, idx) => {
                     const isSelected = selectedMechanic?.id === m.id
                     const reliabilityPct = Math.round((m.bayesian_trust ?? 0.5) * 100)
                     const matchPct =
                       m.utility_score != null ? Math.round(m.utility_score * 100) : null
                     return (
-                      <button
+                      <div
                         key={m.id}
-                        type="button"
+                        role="button"
+                        tabIndex={0}
                         onClick={() =>
                           setSelectedMechanic((prev) => (prev?.id === m.id ? null : m))
                         }
-                        className={`text-left p-3 rounded-xl border transition-all min-w-0 w-full ${
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault()
+                            setSelectedMechanic((prev) => (prev?.id === m.id ? null : m))
+                          }
+                        }}
+                        className={`text-left p-3 rounded-xl border transition-all min-w-0 w-full cursor-pointer ${
                           isSelected
                             ? 'border-primary bg-primary/5 ring-2 ring-primary/20'
                             : 'hover:bg-zinc-50 dark:hover:bg-zinc-900 border-zinc-200 dark:border-zinc-800'
@@ -783,11 +797,26 @@ export default function RequestHelpPage() {
                       >
                         <div className="flex items-start justify-between gap-2">
                           <div className="font-semibold text-sm flex items-start gap-1.5 min-w-0">
-                            <Wrench className="w-3.5 h-3.5 text-green-600 shrink-0 mt-0.5" />
+                            <Wrench
+                              className={`w-3.5 h-3.5 shrink-0 mt-0.5 ${
+                                m.is_available === false ? 'text-zinc-400' : 'text-green-600'
+                              }`}
+                            />
                             <span className="break-words leading-snug">{m.shop_name}</span>
                           </div>
                           <div className="flex items-center gap-1 shrink-0">
-                            {idx === 0 && (
+                            {!effectiveOnline && (
+                              <span
+                                className={`text-[10px] font-semibold px-1.5 py-0.5 rounded whitespace-nowrap ${
+                                  m.is_available === false
+                                    ? 'bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300'
+                                    : 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300'
+                                }`}
+                              >
+                                {m.is_available === false ? 'Registered' : 'Online'}
+                              </span>
+                            )}
+                            {effectiveOnline && idx === 0 && (
                               <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300">
                                 Best Match
                               </span>
@@ -825,11 +854,21 @@ export default function RequestHelpPage() {
                         </div>
 
                         {m.phone && (
-                          <div className="mt-1 text-xs text-muted-foreground flex items-center gap-1">
-                            <Phone className="w-3 h-3" /> {m.phone}
+                          <div className="mt-2 pt-2 border-t border-zinc-100 dark:border-zinc-800/80 flex items-center justify-between gap-2">
+                            <span className="text-xs font-mono text-muted-foreground truncate">
+                              {m.phone}
+                            </span>
+                            <a
+                              href={`tel:${m.phone}`}
+                              onClick={(e) => e.stopPropagation()}
+                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-semibold shrink-0 transition-colors"
+                            >
+                              <Phone className="w-3 h-3" />
+                              Call
+                            </a>
                           </div>
                         )}
-                      </button>
+                      </div>
                     )
                   })}
                 </div>

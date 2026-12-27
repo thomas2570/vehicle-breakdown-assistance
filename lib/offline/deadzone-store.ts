@@ -311,6 +311,12 @@ export async function cacheRegionalMechanics(
   await kvSet(KV_MECHANICS_KEY, payload)
 }
 
+export async function getOfflineCacheAgeMs(): Promise<number | null> {
+  const snapshot = await kvGet<MechanicsSnapshot>(KV_MECHANICS_KEY)
+  if (!snapshot || !snapshot.cachedAt) return null
+  return Math.max(0, Date.now() - snapshot.cachedAt)
+}
+
 export async function getCachedMechanicsRanked(
   lat: number,
   lng: number,
@@ -327,6 +333,8 @@ export async function getCachedMechanicsRanked(
   const baseSpeedKmh = envKind === 'motorway' ? 62 : envKind === 'remote' ? 32 : 26
   const weatherFactor = wKind === 'fog' ? 1.28 : wKind === 'rain' ? 1.18 : 1.0
 
+  // Show ALL cached registered workshops (online + offline) within 100 km,
+  // prioritizing online workshops first so drivers can call anyone in a dead zone.
   const ranked = snapshot.providers
     .map((p) => {
       const km = haversineKm(lat, lng, p.latitude, p.longitude)
@@ -338,10 +346,12 @@ export async function getCachedMechanicsRanked(
       const localScore = 0.50 * timeNorm + 0.35 * trust + 0.15 * distNorm
       return {
         km,
+        isAvailable: p.is_available !== false,
         localScore,
         item: {
           ...p,
-          distance: `${km.toFixed(1)} km`,
+          is_available: p.is_available !== false,
+          distance: km < 1 ? `${Math.round(km * 1000)} m` : `${km.toFixed(1)} km`,
           road_distance_km: roadKm,
           estimated_eta_minutes: etaMins,
           utility_score: Number(localScore.toFixed(3)),
@@ -349,8 +359,11 @@ export async function getCachedMechanicsRanked(
       }
     })
     .filter((entry) => entry.km <= DEADZONE_RADIUS_KM)
-    .sort((a, b) => b.localScore - a.localScore)
-    .slice(0, 15)
+    .sort((a, b) => {
+      if (a.isAvailable !== b.isAvailable) return a.isAvailable ? -1 : 1
+      return b.localScore - a.localScore
+    })
+    .slice(0, 100)
     .map((entry) => entry.item)
 
   return {
@@ -374,9 +387,19 @@ export async function enqueueOutboxRequest(input: {
   targetProviderName?: string | null
   roadEnv: RoadEnvironment
   weather: WeatherCondition
-}): Promise<OfflineOutboxItem> {
+}): Promise<OfflineOutboxItem & { wasUpdated?: boolean }> {
+  const normalizedProblem = input.problemType.trim().toUpperCase()
+  const existingAll = await listOutboxRequests()
+  const existingDup = existingAll.find(
+    (x) =>
+      x.vehicleId === input.vehicleId &&
+      x.problemType.trim().toUpperCase() === normalizedProblem,
+  )
+
   const randomSuffix = Math.random().toString(16).slice(2, 10)
-  const clientOutboxId = `rr-${Date.now()}-${randomSuffix}`
+  const clientOutboxId = existingDup
+    ? existingDup.clientOutboxId
+    : `rr-${Date.now()}-${randomSuffix}`
   const clientCreatedAt = new Date().toISOString()
   const latFixed = Number(input.latitude.toFixed(6))
   const lngFixed = Number(input.longitude.toFixed(6))
@@ -384,7 +407,7 @@ export async function enqueueOutboxRequest(input: {
   const checksumSha256 = await computeCanonicalSha256({
     clientOutboxId,
     vehicleId: input.vehicleId,
-    problemType: input.problemType,
+    problemType: normalizedProblem,
     latitude: latFixed,
     longitude: lngFixed,
     clientCreatedAt,
@@ -395,7 +418,7 @@ export async function enqueueOutboxRequest(input: {
     vehicleId: input.vehicleId,
     vehicleLabel: input.vehicleLabel,
     registrationNumber: input.registrationNumber,
-    problemType: input.problemType.trim().toUpperCase(),
+    problemType: normalizedProblem,
     description: input.description?.trim() || undefined,
     latitude: latFixed,
     longitude: lngFixed,
@@ -431,7 +454,7 @@ export async function enqueueOutboxRequest(input: {
   }
 
   emitOutboxUpdated()
-  return item
+  return { ...item, wasUpdated: Boolean(existingDup) }
 }
 
 export async function listOutboxRequests(): Promise<OfflineOutboxItem[]> {

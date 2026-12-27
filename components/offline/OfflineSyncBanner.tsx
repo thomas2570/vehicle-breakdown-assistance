@@ -12,17 +12,28 @@ import {
   WifiOff,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import type { BreakdownRequest, OfflineOutboxItem } from '@/lib/api/types'
+import type {
+  BreakdownRequest,
+  NearbyProvider,
+  OfflineOutboxItem,
+  Vehicle,
+} from '@/lib/api/types'
 import {
   OFFLINE_SIM_EVENT,
   OUTBOX_EVENT,
   buildOfflineSmsCommand,
+  cacheRegionalMechanics,
+  cacheVehicles,
+  getOfflineCacheAgeMs,
   getSimulateOffline,
   listOutboxRequests,
   removeOutboxRequest,
   setSimulateOffline,
   updateOutboxError,
 } from '@/lib/offline/deadzone-store'
+
+const PRECACHE_TTL_MS = 10 * 60 * 1000
+const DEFAULT_PRECACHE_COORDS = { lat: 28.6139, lng: 77.209 }
 
 export const OUTBOX_SYNCED_EVENT = 'rr-outbox-synced'
 
@@ -49,11 +60,27 @@ export function OfflineSyncBanner() {
         !getSimulateOffline()
       if (!onlineNow) return
 
-      const pending = await listOutboxRequests()
-      if (!pending.length) {
+      const rawPending = await listOutboxRequests()
+      if (!rawPending.length) {
         if (!silentIfEmpty) toast.info('All saved requests are already synced.')
         return
       }
+
+      // Collapse any legacy duplicate local entries for the same vehicle + issue
+      const latestByKey = new Map<string, OfflineOutboxItem>()
+      const redundantIds: string[] = []
+      for (const item of rawPending) {
+        const key = `${item.vehicleId}|${item.problemType.trim().toUpperCase()}`
+        const prev = latestByKey.get(key)
+        if (prev) {
+          redundantIds.push(prev.clientOutboxId)
+        }
+        latestByKey.set(key, item)
+      }
+      for (const dupId of redundantIds) {
+        await removeOutboxRequest(dupId)
+      }
+      const pending = Array.from(latestByKey.values())
 
       syncingRef.current = true
       setSyncing(true)
@@ -61,9 +88,14 @@ export function OfflineSyncBanner() {
 
       try {
         for (const item of pending) {
+          const signal =
+            typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function'
+              ? AbortSignal.timeout(10000)
+              : undefined
           const res = await fetch('/api/backend/api/v1/breakdowns/offline-sync', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
+            signal,
             body: JSON.stringify({
               client_outbox_id: item.clientOutboxId,
               vehicle_id: item.vehicleId,
@@ -82,7 +114,7 @@ export function OfflineSyncBanner() {
           if (res.ok) {
             const data = (await res.json()) as BreakdownRequest
             await removeOutboxRequest(item.clientOutboxId)
-            if (typeof data?.id === 'number') {
+            if (typeof data?.id === 'number' && !syncedIds.includes(data.id)) {
               syncedIds.push(data.id)
             }
           } else {
@@ -125,6 +157,77 @@ export function OfflineSyncBanner() {
     [refreshLocalState, router],
   )
 
+  // Silently pre-cache vehicles & full 100 km mechanic directory on any online dashboard visit
+  useEffect(() => {
+    const onlineNow =
+      (typeof navigator === 'undefined' || navigator.onLine) &&
+      !getSimulateOffline()
+    if (!onlineNow) return
+
+    let cancelled = false
+    const warmDirectory = async (lat: number, lng: number) => {
+      try {
+        const [vehRes, dirRes] = await Promise.all([
+          fetch('/api/backend/api/v1/vehicles', { cache: 'no-store' }),
+          fetch(
+            `/api/backend/api/v1/location/offline-directory?latitude=${lat}&longitude=${lng}&radius_km=100&limit=100`,
+            { cache: 'no-store' },
+          ),
+        ])
+        if (cancelled) return
+        if (vehRes.ok) {
+          const vehList = (await vehRes.json()) as Vehicle[]
+          await cacheVehicles(vehList)
+        }
+        if (dirRes.ok) {
+          const dirList = (await dirRes.json()) as NearbyProvider[]
+          await cacheRegionalMechanics(dirList, lat, lng, null)
+        }
+      } catch {
+        // Ignore silent background warm failure
+      }
+    }
+
+    getOfflineCacheAgeMs()
+      .then((ageMs) => {
+        if (cancelled) return
+        if (ageMs !== null && ageMs < PRECACHE_TTL_MS) return
+        if (typeof navigator !== 'undefined' && 'geolocation' in navigator) {
+          navigator.geolocation.getCurrentPosition(
+            (pos) => {
+              if (!cancelled) {
+                void warmDirectory(pos.coords.latitude, pos.coords.longitude)
+              }
+            },
+            () => {
+              if (!cancelled) {
+                void warmDirectory(DEFAULT_PRECACHE_COORDS.lat, DEFAULT_PRECACHE_COORDS.lng)
+              }
+            },
+            { enableHighAccuracy: false, maximumAge: 120_000, timeout: 5000 },
+          )
+        } else {
+          void warmDirectory(DEFAULT_PRECACHE_COORDS.lat, DEFAULT_PRECACHE_COORDS.lng)
+        }
+      })
+      .catch(() => undefined)
+
+    return () => {
+      cancelled = true
+    }
+  }, [])
+
+  // Retry flushing outbox on flaky/intermittent cellular networks every 15s
+  useEffect(() => {
+    if (outbox.length === 0 || simOffline) return
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        void flushOutbox(true)
+      }
+    }, 15_000)
+    return () => window.clearInterval(timer)
+  }, [outbox.length, simOffline, flushOutbox])
+
   useEffect(() => {
     if (
       process.env.NODE_ENV === 'production' &&
@@ -149,15 +252,24 @@ export function OfflineSyncBanner() {
     const handleOutboxChange = () => {
       refreshLocalState().then(() => flushOutbox(true))
     }
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        refreshLocalState().then(() => flushOutbox(true))
+      }
+    }
 
     window.addEventListener('online', handleOnline)
     window.addEventListener('offline', handleOffline)
+    window.addEventListener('focus', handleOnline)
+    document.addEventListener('visibilitychange', handleVisibility)
     window.addEventListener(OUTBOX_EVENT, handleOutboxChange)
     window.addEventListener(OFFLINE_SIM_EVENT, handleOnline)
 
     return () => {
       window.removeEventListener('online', handleOnline)
       window.removeEventListener('offline', handleOffline)
+      window.removeEventListener('focus', handleOnline)
+      document.removeEventListener('visibilitychange', handleVisibility)
       window.removeEventListener(OUTBOX_EVENT, handleOutboxChange)
       window.removeEventListener(OFFLINE_SIM_EVENT, handleOnline)
     }

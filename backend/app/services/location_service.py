@@ -110,6 +110,90 @@ def find_nearby_providers(
     return [(provider, float(dist)) for provider, dist in rows]
 
 
+def find_offline_directory_providers(
+    db: Session,
+    latitude: float,
+    longitude: float,
+    radius_km: float = 100.0,
+    limit: int = 100,
+) -> list[NearbyProviderResponse]:
+    """
+    Return ALL registered workshops (both online and offline) within radius_km
+    so stranded drivers in dead zones can view phone numbers and place 1-tap calls.
+    Online workshops appear first, then sorted by distance.
+    """
+    radius_meters = radius_km * 1000.0
+    rows_with_dist: list[tuple[Provider, float]] = []
+
+    if IS_SQLITE:
+        for provider in db.query(Provider).all():
+            dist = haversine_meters(
+                latitude,
+                longitude,
+                provider.latitude,
+                provider.longitude,
+            )
+            if dist <= radius_meters:
+                rows_with_dist.append((provider, dist))
+        rows_with_dist.sort(
+            key=lambda item: (0 if item[0].is_available else 1, item[1])
+        )
+        rows_with_dist = rows_with_dist[:limit]
+    else:
+        user_location = cast(
+            func.ST_SetSRID(
+                func.ST_MakePoint(longitude, latitude),
+                4326,
+            ),
+            Geography(geometry_type="POINT", srid=4326),
+        )
+        distance = func.ST_Distance(Provider.location, user_location)
+        pg_rows = (
+            db.query(Provider, distance.label("distance_meters"))
+            .filter(func.ST_DWithin(Provider.location, user_location, radius_meters))
+            .order_by(Provider.is_available.desc(), distance.asc())
+            .limit(limit)
+            .all()
+        )
+        rows_with_dist = [(provider, float(dist)) for provider, dist in pg_rows]
+
+    responses: list[NearbyProviderResponse] = []
+    for provider, dist_m in rows_with_dist:
+        dist_km = dist_m / 1000.0
+        trust = compute_bayesian_trust(
+            completed_jobs=getattr(provider, "completed_jobs", 0) or 0,
+            weighted_sum=getattr(provider, "bayesian_weighted_sum", 0.0) or 0.0,
+            weight_total=getattr(provider, "bayesian_weight_total", 0.0) or 0.0,
+            last_decay_at=getattr(provider, "last_trust_decay_at", None),
+            legacy_rating=getattr(provider, "rating", 0.0) or 0.0,
+        )
+        gh = getattr(provider, "geohash", None) or encode_geohash(
+            provider.latitude, provider.longitude
+        )
+        responses.append(
+            NearbyProviderResponse(
+                id=provider.id,
+                business_name=provider.business_name,
+                contact_name=provider.contact_name,
+                phone=provider.phone,
+                service_type=provider.service_type,
+                latitude=provider.latitude,
+                longitude=provider.longitude,
+                rating=provider.rating,
+                is_available=bool(provider.is_available),
+                distance=(
+                    f"{round(dist_km, 2)} km"
+                    if dist_m >= 1000
+                    else f"{round(dist_m)} m"
+                ),
+                geohash=gh,
+                bayesian_trust=trust,
+                completed_jobs=getattr(provider, "completed_jobs", 0) or 0,
+            )
+        )
+    return responses
+
+
 def rank_providers(
     providers_with_distance: list[tuple[Provider, float]],
     target_latitude: float | None = None,

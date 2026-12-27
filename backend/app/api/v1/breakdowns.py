@@ -98,6 +98,62 @@ def _get_customer_or_admin_breakdown(
     return breakdown
 
 
+def _find_active_duplicate_breakdown(
+    db: Session,
+    user_id: int,
+    vehicle_id: int,
+    problem_type: str,
+    max_age_minutes: int | None = None,
+) -> BreakdownRequest | None:
+    """Return an existing open breakdown for the same user, vehicle, and issue."""
+    query = db.query(BreakdownRequest).filter(
+        BreakdownRequest.user_id == user_id,
+        BreakdownRequest.vehicle_id == vehicle_id,
+        BreakdownRequest.problem_type == problem_type.strip().upper(),
+        BreakdownRequest.status.in_(("PENDING", "SEARCHING", "PROVIDER_ASSIGNED")),
+    )
+    if max_age_minutes is not None:
+        cutoff = datetime.utcnow() - timedelta(minutes=max_age_minutes)
+        query = query.filter(BreakdownRequest.created_at >= cutoff)
+    return query.order_by(BreakdownRequest.id.desc()).first()
+
+
+def _auto_close_duplicate_breakdowns(
+    db: Session,
+    accepted: BreakdownRequest,
+) -> int:
+    """
+    Auto-cancel stale duplicate open requests for the same customer & vehicle
+    whenever a mechanic accepts one job so ghost requests disappear from every
+    mechanic's Active/New Requests feed immediately.
+    """
+    recent_cutoff = datetime.utcnow() - timedelta(hours=2)
+    siblings = (
+        db.query(BreakdownRequest)
+        .filter(
+            BreakdownRequest.id != accepted.id,
+            BreakdownRequest.user_id == accepted.user_id,
+            BreakdownRequest.vehicle_id == accepted.vehicle_id,
+            BreakdownRequest.status.in_(("PENDING", "SEARCHING", "PROVIDER_ASSIGNED")),
+            (
+                (BreakdownRequest.problem_type == accepted.problem_type)
+                | (BreakdownRequest.created_at >= recent_cutoff)
+            ),
+        )
+        .all()
+    )
+    if not siblings:
+        return 0
+
+    note = f"[Auto-closed: duplicate superseded by accepted request #{accepted.id}]"
+    for dup in siblings:
+        dup.status = "CANCELLED"
+        dup.provider_id = None
+        if not dup.description or note not in dup.description:
+            dup.description = f"{dup.description} {note}".strip() if dup.description else note
+    return len(siblings)
+
+
 @router.post(
     "/offline-sync",
     response_model=BreakdownDetailResponse,
@@ -110,7 +166,8 @@ def sync_offline_outbox_breakdown(
 ):
     """
     Re-synchronize a queued offline dead-zone breakdown request in FIFO order.
-    Verifies the SHA-256 payload checksum and enforces idempotency by client_outbox_id.
+    Verifies the SHA-256 payload checksum, enforces idempotency by client_outbox_id,
+    and deduplicates repeated offline taps for the same active vehicle + problem.
     """
     enforce_rate_limit(
         db,
@@ -146,6 +203,17 @@ def sync_offline_outbox_breakdown(
     if existing is not None:
         return to_breakdown_detail(existing)
 
+    # Deduplicate multiple offline taps for the exact same vehicle + active issue
+    active_dup = _find_active_duplicate_breakdown(
+        db=db,
+        user_id=current_user.id,
+        vehicle_id=payload.vehicle_id,
+        problem_type=payload.problem_type,
+    )
+    if active_dup is not None:
+        hydrated_dup = get_breakdown_by_id(db=db, breakdown_id=active_dup.id) or active_dup
+        return to_breakdown_detail(hydrated_dup)
+
     vehicle = get_user_vehicle(
         db=db,
         user_id=current_user.id,
@@ -179,17 +247,25 @@ def sync_offline_outbox_breakdown(
     db.commit()
     db.refresh(breakdown)
 
+    # If the user chose a workshop from the offline directory that is currently
+    # unavailable/offline, fall back to broadcasting/auto-assigning an online mechanic.
+    preferred_provider_id = payload.target_provider_id
+    if preferred_provider_id is not None:
+        picked = get_provider(db, preferred_provider_id)
+        if picked is None or not picked.is_available:
+            preferred_provider_id = None
+
     try:
         assign_best_provider(
             db=db,
             breakdown=breakdown,
             radius_km=100.0,
-            provider_id=payload.target_provider_id,
+            provider_id=preferred_provider_id,
             road_env=payload.road_env,
             weather=payload.weather,
         )
     except HTTPException:
-        # Leave in SEARCHING cleanly if no mechanic is currently within 100 km
+        # Leave in SEARCHING cleanly so all online mechanics see it immediately
         pass
 
     hydrated = get_breakdown_by_id(db=db, breakdown_id=breakdown.id) or breakdown
@@ -232,22 +308,17 @@ def create_breakdown_endpoint(
             detail="Vehicle not found",
         )
 
-    recent_cutoff = datetime.utcnow() - timedelta(seconds=45)
-    dup_active = (
-        db.query(BreakdownRequest)
-        .filter(
-            BreakdownRequest.user_id == current_user.id,
-            BreakdownRequest.vehicle_id == breakdown_data.vehicle_id,
-            BreakdownRequest.problem_type == breakdown_data.problem_type.strip().upper(),
-            BreakdownRequest.status.in_(("PENDING", "SEARCHING", "PROVIDER_ASSIGNED")),
-            BreakdownRequest.created_at >= recent_cutoff,
-        )
-        .first()
+    dup_active = _find_active_duplicate_breakdown(
+        db=db,
+        user_id=current_user.id,
+        vehicle_id=breakdown_data.vehicle_id,
+        problem_type=breakdown_data.problem_type,
+        max_age_minutes=5,
     )
     if dup_active is not None:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
-            detail="An active breakdown request for this vehicle was just submitted. Please check your dashboard.",
+            detail=f"An active breakdown request (#{dup_active.id}) for this vehicle and issue is already open. Please check your dashboard.",
         )
 
     breakdown = create_breakdown(
@@ -732,6 +803,8 @@ def provider_response(
             prov_obj = get_provider(db, breakdown.provider_id)
             if prov_obj is not None:
                 sync_geofence_for_breakdown(breakdown, prov_obj)
+
+        _auto_close_duplicate_breakdowns(db, breakdown)
 
     elif data.action == AssignmentAction.REJECT:
         if breakdown.status != "PROVIDER_ASSIGNED":

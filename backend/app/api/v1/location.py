@@ -8,6 +8,7 @@ from app.schemas.location import (
     EnvironmentResponse,
     NearbyProviderResponse,
 )
+from app.security.dependencies import get_current_user
 from app.security.rate_limit import enforce_rate_limit, get_client_ip
 from app.services.ekf_locator import HybridEkfLocator, SensorReading
 from app.services.environment_detector import detect_environment
@@ -17,6 +18,7 @@ from app.services.gistall_engine import (
 )
 from app.services.location_service import (
     dispatch_and_rank_providers,
+    find_offline_directory_providers,
     to_nearby_provider_responses,
 )
 
@@ -138,6 +140,41 @@ def nearby_providers(
         ranked,
         latency_ms=latency_ms,
         env_ctx=env_ctx,
+    )
+
+
+@router.get(
+    "/offline-directory",
+    response_model=list[NearbyProviderResponse],
+)
+def offline_directory(
+    request: Request,
+    latitude: float = Query(..., ge=-90, le=90),
+    longitude: float = Query(..., ge=-180, le=180),
+    radius_km: float = Query(100.0, gt=0, le=100),
+    limit: int = Query(100, ge=1, le=200),
+    db: Session = Depends(get_db),
+    current_user=Depends(get_current_user),
+):
+    """
+    Cacheable directory of ALL registered workshops (online + offline) within
+    radius_km (default 100 km) so drivers retain full contact info in dead zones.
+    """
+    enforce_rate_limit(
+        db,
+        scope="loc_ip",
+        identifier=get_client_ip(request),
+        max_requests=90,
+        window_seconds=60,
+        lockout_seconds=60,
+        detail_prefix="Too many directory requests",
+    )
+    return find_offline_directory_providers(
+        db=db,
+        latitude=latitude,
+        longitude=longitude,
+        radius_km=radius_km,
+        limit=limit,
     )
 
 
