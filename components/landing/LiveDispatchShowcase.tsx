@@ -98,19 +98,13 @@ export function LiveDispatchShowcase() {
     <div
       onMouseEnter={() => setIsPaused(true)}
       onMouseLeave={() => setIsPaused(false)}
-      className="relative rounded-2xl sm:rounded-3xl overflow-hidden bg-gradient-to-br from-zinc-100 via-zinc-50 to-blue-50/70 dark:from-zinc-900 dark:via-zinc-950 dark:to-blue-950/30 p-3.5 sm:p-6 md:p-7 border border-zinc-200 dark:border-zinc-800 shadow-2xl"
+      className="relative rounded-2xl sm:rounded-3xl overflow-hidden bg-zinc-100/90 dark:bg-zinc-900 p-3.5 sm:p-6 md:p-7 border border-zinc-200 dark:border-zinc-800 shadow-lg"
     >
-      <div className="pointer-events-none absolute -top-20 -right-20 w-64 h-64 rounded-full bg-blue-500/10 blur-3xl" />
-      <div className="pointer-events-none absolute -bottom-20 -left-20 w-64 h-64 rounded-full bg-emerald-500/10 blur-3xl" />
-
-      {/* Auto-cycling stage selector pills */}
+      {/* Stage selector */}
       <div className="relative z-10 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 mb-4">
-        <div className="flex items-center gap-2 text-xs font-semibold text-zinc-600 dark:text-zinc-300">
-          <span className="relative flex h-2.5 w-2.5 shrink-0">
-            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
-            <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500" />
-          </span>
-          <span>Live Auto-Dispatch Preview</span>
+        <div className="flex items-center gap-2 text-xs font-semibold text-zinc-700 dark:text-zinc-300">
+          <span className="h-2 w-2 rounded-full bg-emerald-600 shrink-0" />
+          <span>Dispatch Preview</span>
         </div>
         <div className="grid grid-cols-3 sm:inline-flex rounded-full bg-white/90 dark:bg-zinc-900/90 p-1 border border-zinc-200 dark:border-zinc-800 shadow-sm w-full sm:w-auto">
           {STAGES.map((s, idx) => (

@@ -22,10 +22,10 @@ export default function ContactPage() {
   return (
     <PublicPageLayout>
       <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 space-y-10 sm:space-y-12">
-        <section className="text-center max-w-2xl mx-auto space-y-4 pt-4 sm:pt-6">
-          <span className="inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold uppercase tracking-wider bg-primary/10 text-primary">
-            Get in Touch
-          </span>
+        <section className="text-center max-w-2xl mx-auto space-y-3.5 pt-4 sm:pt-6">
+          <p className="text-[11px] sm:text-xs font-semibold uppercase tracking-[0.16em] text-zinc-500 dark:text-zinc-400">
+            Contact &amp; Support
+          </p>
           <h1 className="text-3xl sm:text-4xl md:text-5xl font-extrabold tracking-tight">
             We&apos;re Here 24/7
           </h1>

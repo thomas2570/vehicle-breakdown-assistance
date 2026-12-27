@@ -58,8 +58,7 @@ export default function LandingPage() {
 
       <main>
         {/* HERO SECTION */}
-        <section className="relative pt-[calc(6.5rem+env(safe-area-inset-top))] pb-14 sm:pt-32 md:pt-36 md:pb-24 overflow-hidden">
-          <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-blue-500/10 via-background to-background" />
+        <section className="relative pt-[calc(6.75rem+env(safe-area-inset-top))] pb-14 sm:pt-32 md:pt-40 md:pb-24 bg-white dark:bg-zinc-950 border-b border-zinc-200/80 dark:border-zinc-800/80">
           <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10 text-center">
             <motion.div
               initial="initial"
@@ -67,20 +66,19 @@ export default function LandingPage() {
               variants={staggerContainer}
               className="max-w-3xl mx-auto space-y-5 sm:space-y-6"
             >
-              <motion.div
+              <motion.p
                 variants={fadeIn}
-                className="inline-flex max-w-full items-center justify-center gap-2 px-3 sm:px-3.5 py-1.5 rounded-full bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-[11px] sm:text-sm font-medium shadow-xs leading-snug text-center"
+                className="text-[11px] sm:text-xs font-semibold uppercase tracking-[0.16em] text-zinc-500 dark:text-zinc-400"
               >
-                <span className="flex h-2 w-2 rounded-full bg-emerald-500 animate-pulse shrink-0" />
-                <span>24/7 Smart Roadside Dispatch • Works Even in Low-Signal Zones</span>
-              </motion.div>
+                24/7 Roadside Assistance · Online &amp; Low-Signal Coverage
+              </motion.p>
 
               <motion.h1
                 variants={fadeIn}
                 className="text-[1.95rem] min-[380px]:text-4xl sm:text-5xl md:text-6xl font-extrabold tracking-tight text-zinc-900 dark:text-white leading-[1.12]"
               >
                 Stuck on the road? <br className="hidden sm:block" />
-                <span className="text-transparent bg-clip-text bg-gradient-to-r from-zinc-900 via-blue-600 to-emerald-600 dark:from-white dark:via-blue-400 dark:to-emerald-400">
+                <span className="text-blue-700 dark:text-blue-400">
                   Help is already on the map.
                 </span>
               </motion.h1>
@@ -134,7 +132,7 @@ export default function LandingPage() {
         </section>
 
         {/* PLATFORM METRICS STRIP */}
-        <section className="py-8 sm:py-10 border-y border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950">
+        <section className="py-8 sm:py-10 border-b border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900/50">
           <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
             <div className="grid grid-cols-2 md:grid-cols-4 gap-6 sm:gap-8 md:divide-x md:divide-zinc-200 dark:md:divide-zinc-800">
               {[

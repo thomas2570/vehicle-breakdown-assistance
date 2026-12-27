@@ -96,10 +96,10 @@ export default function AboutPage() {
     <PublicPageLayout>
       <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 space-y-14 sm:space-y-20">
         {/* Hero */}
-        <section className="max-w-3xl mx-auto text-center space-y-4 sm:space-y-5 pt-4 sm:pt-6">
-          <span className="inline-flex items-center px-3.5 py-1 rounded-full text-xs font-semibold uppercase tracking-wider bg-primary/10 text-primary">
+        <section className="max-w-3xl mx-auto text-center space-y-3.5 sm:space-y-4 pt-4 sm:pt-6">
+          <p className="text-[11px] sm:text-xs font-semibold uppercase tracking-[0.16em] text-zinc-500 dark:text-zinc-400">
             About RescueRoad
-          </span>
+          </p>
           <h1 className="text-3xl sm:text-4xl md:text-5xl font-extrabold tracking-tight leading-tight">
             Turning Roadside Emergencies Into Predictable, Protected Rescues
           </h1>

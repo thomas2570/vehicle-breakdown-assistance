@@ -68,10 +68,10 @@ export default function FeaturesPage() {
   return (
     <PublicPageLayout>
       <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 space-y-12 sm:space-y-16">
-        <section className="text-center max-w-3xl mx-auto space-y-4 pt-4 sm:pt-6">
-          <span className="inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold uppercase tracking-wider bg-primary/10 text-primary">
+        <section className="text-center max-w-3xl mx-auto space-y-3.5 pt-4 sm:pt-6">
+          <p className="text-[11px] sm:text-xs font-semibold uppercase tracking-[0.16em] text-zinc-500 dark:text-zinc-400">
             Platform Capabilities
-          </span>
+          </p>
           <h1 className="text-3xl sm:text-4xl md:text-5xl font-extrabold tracking-tight leading-tight">
             Built for Fast, Fair &amp; Resilient Roadside Rescue
           </h1>

@@ -96,10 +96,7 @@ export function MechanicLiveFeed({
       <CardHeader>
         <div className="flex items-center gap-2 flex-wrap">
           <CardTitle>Nearby Pending Requests</CardTitle>
-          <span className="relative flex h-3 w-3 shrink-0">
-            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75"></span>
-            <span className="relative inline-flex rounded-full h-3 w-3 bg-red-500"></span>
-          </span>
+          <span className="inline-flex h-2.5 w-2.5 rounded-full bg-red-600 shrink-0" aria-hidden="true" />
         </div>
         <CardDescription>
           Live feed of stranded drivers looking for help right now.
@@ -140,10 +137,10 @@ export function MechanicLiveFeed({
                         {request.problem_type.toLowerCase().replace(/_/g, ' ')}
                       </p>
                       <span
-                        className={`text-[10px] sm:text-xs font-medium px-2 py-0.5 sm:py-1 rounded-full animate-pulse whitespace-nowrap shrink-0 ${
+                        className={`text-[10px] sm:text-xs font-semibold px-2.5 py-0.5 sm:py-1 rounded-md whitespace-nowrap shrink-0 ${
                           isDirectRequest
-                            ? 'bg-amber-500 text-white'
-                            : 'bg-red-100 text-red-700 dark:bg-red-950/50 dark:text-red-400'
+                            ? 'bg-amber-600 text-white'
+                            : 'bg-red-50 text-red-700 border border-red-200 dark:bg-red-950/50 dark:text-red-400 dark:border-red-900'
                         }`}
                       >
                         {isDirectRequest ? 'ASSIGNED TO YOU' : 'URGENT'}

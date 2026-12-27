@@ -2,7 +2,7 @@ import Link from 'next/link'
 import { PublicPageLayout } from '@/components/shared/PublicPageLayout'
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
-import { Check, Sparkles, ShieldCheck, Truck, ArrowRight } from 'lucide-react'
+import { Check, ShieldCheck, Truck, ArrowRight } from 'lucide-react'
 
 const plans = [
   {
@@ -89,10 +89,10 @@ export default function PricingPage() {
   return (
     <PublicPageLayout>
       <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 space-y-12 sm:space-y-16">
-        <section className="text-center max-w-3xl mx-auto space-y-4 pt-4 sm:pt-6">
-          <span className="inline-flex max-w-full items-center gap-1.5 px-3 py-1 rounded-full text-[11px] sm:text-xs font-semibold uppercase tracking-wider bg-primary/10 text-primary leading-snug">
-            <Sparkles className="w-3.5 h-3.5 shrink-0" /> Transparent Pricing &amp; Escrow Protection
-          </span>
+        <section className="text-center max-w-3xl mx-auto space-y-3.5 pt-4 sm:pt-6">
+          <p className="text-[11px] sm:text-xs font-semibold uppercase tracking-[0.16em] text-zinc-500 dark:text-zinc-400">
+            Pricing &amp; Escrow Protection
+          </p>
           <h1 className="text-3xl sm:text-4xl md:text-5xl font-extrabold tracking-tight leading-tight">
             Clear Quotes Approved Before Repairs Begin
           </h1>
@@ -108,7 +108,7 @@ export default function PricingPage() {
             {activeOffers.map((offer) => (
               <Card
                 key={offer.title}
-                className="border-primary/20 bg-gradient-to-br from-primary/5 via-white to-white dark:from-primary/10 dark:via-zinc-900 dark:to-zinc-900"
+                className="border-zinc-200 dark:border-zinc-800 border-t-2 border-t-zinc-900 dark:border-t-zinc-100 bg-white dark:bg-zinc-900"
               >
                 <CardHeader className="pb-2">
                   <span className="text-[11px] font-bold tracking-wider uppercase text-primary">
