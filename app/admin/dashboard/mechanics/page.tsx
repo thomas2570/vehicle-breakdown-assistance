@@ -14,10 +14,10 @@ export default async function AdminMechanicsPage() {
   })
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5 sm:space-y-6">
       <div>
-        <h1 className="text-3xl font-bold tracking-tight">Service Providers &amp; Fleet</h1>
-        <p className="text-muted-foreground mt-2">
+        <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">Service Providers &amp; Fleet</h1>
+        <p className="text-sm sm:text-base text-muted-foreground mt-1.5 sm:mt-2">
           Monitor live workshop positions, verify service partners, and manage availability.
         </p>
       </div>

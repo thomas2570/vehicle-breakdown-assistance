@@ -83,13 +83,13 @@ export function EvaluationDashboardClient({
   }
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-3xl font-bold tracking-tight">
+    <div className="space-y-5 sm:space-y-6">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4">
+        <div className="min-w-0">
+          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">
             System Evaluation &amp; DPDP Compliance
           </h1>
-          <p className="text-muted-foreground mt-1">
+          <p className="text-sm sm:text-base text-muted-foreground mt-1">
             Live GISTALL Model A/B/C/D routing benchmarks, hypothesis checks (H1–H6), and India DPDP Act 2023 data retention controls.
           </p>
         </div>
@@ -193,6 +193,9 @@ export function EvaluationDashboardClient({
           </CardDescription>
         </CardHeader>
         <CardContent>
+          <p className="text-[11px] text-muted-foreground sm:hidden mb-2">
+            Swipe sideways to view all columns →
+          </p>
           <Table>
             <TableHeader>
               <TableRow>
@@ -253,14 +256,14 @@ export function EvaluationDashboardClient({
       {/* Real OSM Graph, EKF Sensor Fusion, ML Models & Sensitivity Sweep */}
       {data.ekf_ml_telemetry && (
         <div className="grid gap-6 lg:grid-cols-12">
-          <Card className="lg:col-span-6">
+          <Card className="lg:col-span-6 min-w-0">
             <CardHeader>
               <CardTitle>Real OSM Graph, EKF H5 &amp; Trained ML Telemetry</CardTitle>
               <CardDescription>
                 Live Greater Noida OSM street routing, urban-canyon EKF localization, and pure-Python ML metrics.
               </CardDescription>
             </CardHeader>
-            <CardContent className="grid grid-cols-2 gap-3 text-sm">
+            <CardContent className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
               <div className="rounded-lg border p-3">
                 <div className="text-xs text-muted-foreground">OSM Directed Street Graph</div>
                 <div className="font-bold mt-1">
@@ -293,7 +296,7 @@ export function EvaluationDashboardClient({
           </Card>
 
           {data.sensitivity_sweep && data.sensitivity_sweep.length > 0 && (
-            <Card className="lg:col-span-6">
+            <Card className="lg:col-span-6 min-w-0">
               <CardHeader>
                 <CardTitle>Reputation Weight Sensitivity (wᵣ ∈ [0, 1])</CardTitle>
                 <CardDescription>
@@ -332,7 +335,7 @@ export function EvaluationDashboardClient({
 
       {/* Scenario Routing Table + Hypotheses */}
       <div className="grid gap-6 lg:grid-cols-12">
-        <Card className="lg:col-span-6">
+        <Card className="lg:col-span-6 min-w-0">
           <CardHeader>
             <CardTitle>Road &amp; Weather Scenario Comparison</CardTitle>
             <CardDescription>
@@ -372,7 +375,7 @@ export function EvaluationDashboardClient({
           </CardContent>
         </Card>
 
-        <Card className="lg:col-span-6">
+        <Card className="lg:col-span-6 min-w-0">
           <CardHeader>
             <CardTitle>Hypotheses Scorecard (H1–H6)</CardTitle>
             <CardDescription>
@@ -383,16 +386,16 @@ export function EvaluationDashboardClient({
             {data.hypotheses.map((h) => (
               <div
                 key={h.code}
-                className="flex items-start justify-between gap-3 rounded-lg border p-3 text-xs"
+                className="flex flex-col sm:flex-row sm:items-start justify-between gap-2 sm:gap-3 rounded-lg border p-3 text-xs"
               >
-                <div className="space-y-0.5">
+                <div className="space-y-0.5 min-w-0 break-words">
                   <div className="font-semibold text-sm">
                     {h.code}: {h.title}
                   </div>
                   <div className="text-muted-foreground">Target: {h.target}</div>
                   <div className="font-medium text-foreground">Observed: {h.observed}</div>
                 </div>
-                <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 text-emerald-800 px-2 py-0.5 font-semibold shrink-0">
+                <span className="inline-flex self-start items-center gap-1 rounded-full bg-emerald-100 text-emerald-800 px-2 py-0.5 font-semibold shrink-0">
                   <CheckCircle2 className="h-3 w-3" />
                   {h.status}
                 </span>
@@ -419,7 +422,7 @@ export function EvaluationDashboardClient({
             variant="outline"
             disabled={cleaning}
             onClick={runDpdpCleanup}
-            className="shrink-0"
+            className="w-full sm:w-auto shrink-0"
           >
             <ShieldAlert className="h-4 w-4 mr-1.5" />
             {cleaning ? 'Anonymizing...' : 'Run 30-Day Privacy Cleanup'}

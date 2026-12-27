@@ -195,7 +195,7 @@ export function AdminMechanicsClient({
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <div className="w-full h-[300px] rounded-xl overflow-hidden border">
+          <div className="w-full h-[240px] sm:h-[300px] rounded-xl overflow-hidden border">
             <DynamicMap
               center={mapCenter}
               zoom={11}
@@ -208,20 +208,20 @@ export function AdminMechanicsClient({
       </Card>
 
       <Card>
-        <CardHeader className="gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <div>
+        <CardHeader className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="min-w-0">
             <CardTitle>Registered Providers</CardTitle>
             <CardDescription>
               Search workshops, verify ratings, toggle availability, or remove inactive shops.
             </CardDescription>
           </div>
-          <div className="relative w-full sm:w-64">
-            <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+          <div className="relative w-full sm:w-64 shrink-0">
+            <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
             <Input
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Search mechanics..."
-              className="pl-8"
+              className="pl-8 h-9 md:h-8"
             />
           </div>
         </CardHeader>
@@ -248,6 +248,10 @@ export function AdminMechanicsClient({
               </button>
             ))}
           </div>
+
+          <p className="text-[11px] text-muted-foreground sm:hidden">
+            Swipe sideways to view all columns →
+          </p>
 
           <Table>
             <TableHeader>

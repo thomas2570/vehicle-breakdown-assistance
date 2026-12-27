@@ -40,27 +40,27 @@ export default async function AdminDashboard() {
   const recentRequests = overview?.recent_requests ?? []
 
   return (
-    <div className="space-y-8">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-3xl font-bold tracking-tight">Admin Headquarters</h1>
-          <p className="text-muted-foreground mt-2">
-            Signed in as <span className="font-medium text-foreground">{session.user.email}</span> • Manage Users, Mechanics Fleet, Disputes, and System Evaluation.
+    <div className="space-y-6 sm:space-y-8">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4">
+        <div className="min-w-0">
+          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">Admin Headquarters</h1>
+          <p className="text-sm sm:text-base text-muted-foreground mt-1.5 sm:mt-2 break-words">
+            Signed in as <span className="font-medium text-foreground break-all">{session.user.email}</span> • Manage Users, Mechanics Fleet, Disputes, and System Evaluation.
           </p>
         </div>
 
         <Link
           href="/admin/dashboard/evaluation"
-          className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:opacity-90 transition-opacity self-start"
+          className="inline-flex w-full sm:w-auto items-center justify-center gap-2 rounded-lg bg-primary px-4 py-2.5 sm:py-2 text-sm font-medium text-primary-foreground hover:opacity-90 transition-opacity shrink-0"
         >
-          <BarChart3 className="h-4 w-4" />
-          System Evaluation &amp; DPDP
-          <ArrowRight className="h-4 w-4" />
+          <BarChart3 className="h-4 w-4 shrink-0" />
+          <span>System Evaluation &amp; DPDP</span>
+          <ArrowRight className="h-4 w-4 shrink-0" />
         </Link>
       </div>
 
       {/* Primary KPI Grid */}
-      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Card>
           <CardHeader className="flex flex-row items-center justify-between pb-2">
             <CardTitle className="text-sm font-medium">Total Users</CardTitle>
@@ -87,7 +87,7 @@ export default async function AdminDashboard() {
             <UserCheck className="h-4 w-4 text-blue-600" />
           </CardHeader>
           <CardContent>
-            <div className="flex items-baseline gap-3">
+            <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
               <div>
                 <span className="text-2xl font-bold text-blue-600">{customersCount}</span>
                 <span className="text-xs text-muted-foreground ml-1">Customers</span>
@@ -217,7 +217,7 @@ export default async function AdminDashboard() {
         </Link>
       </div>
 
-      <Card className="col-span-4">
+      <Card>
         <CardHeader>
           <CardTitle>Recent Platform Activity</CardTitle>
           <CardDescription>Latest breakdown requests across all users and workshops.</CardDescription>
@@ -230,12 +230,12 @@ export default async function AdminDashboard() {
                   key={request.id}
                   className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b pb-4 last:border-0 last:pb-0"
                 >
-                  <div className="space-y-1">
-                    <p className="font-medium capitalize">
+                  <div className="space-y-1 min-w-0 break-words">
+                    <p className="font-medium text-sm sm:text-base capitalize">
                       #{request.id} • {request.problem_type.toLowerCase().replace(/_/g, ' ')}
                       {request.vehicle_registration ? ` (${request.vehicle_registration})` : ''}
                     </p>
-                    <div className="flex flex-wrap gap-2 text-xs text-muted-foreground">
+                    <div className="flex flex-wrap gap-x-2 gap-y-1 text-xs text-muted-foreground">
                       <span>Customer: {request.customer_name || 'Unknown'}</span>
                       <span>•</span>
                       <span>Provider: {request.provider_name || 'Unassigned'}</span>
@@ -247,7 +247,7 @@ export default async function AdminDashboard() {
                       )}
                     </div>
                   </div>
-                  <div className="flex sm:flex-col sm:items-end items-center justify-between gap-1">
+                  <div className="flex sm:flex-col sm:items-end items-center justify-between gap-1 shrink-0">
                     <span
                       className={`text-xs font-medium px-2 py-1 rounded-full ${
                         request.status === 'COMPLETED'
