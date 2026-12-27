@@ -560,14 +560,14 @@ export default function RequestHelpPage() {
   }, [location, selectedMechanic])
 
   return (
-    <div className="max-w-6xl mx-auto space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-3xl font-bold tracking-tight text-red-600 dark:text-red-500 flex items-center gap-2">
-            <AlertTriangle className="w-8 h-8" />
-            Request Emergency Help
+    <div className="max-w-6xl mx-auto space-y-5 sm:space-y-6">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4">
+        <div className="min-w-0">
+          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-red-600 dark:text-red-500 flex items-center gap-2">
+            <AlertTriangle className="w-6 h-6 sm:w-8 sm:h-8 shrink-0" />
+            <span>Request Emergency Help</span>
           </h1>
-          <p className="text-muted-foreground mt-1">
+          <p className="text-sm sm:text-base text-muted-foreground mt-1">
             See nearby mechanics live on the map, adjust your pin, and dispatch help immediately.
           </p>
         </div>
@@ -577,7 +577,7 @@ export default function RequestHelpPage() {
           onClick={() => acquireGps(false)}
           disabled={locationLoading}
           variant="outline"
-          className="self-start sm:self-auto"
+          className="w-full sm:w-auto sm:self-auto shrink-0"
         >
           <Navigation className={`w-4 h-4 mr-2 ${locationLoading ? 'animate-spin' : ''}`} />
           {locationLoading ? 'Detecting GPS...' : 'Use My Live GPS'}
@@ -585,14 +585,14 @@ export default function RequestHelpPage() {
       </div>
 
       {/* Live Map Section at the Top/Left like Uber & Rapido */}
-      <div className="grid gap-6 lg:grid-cols-12">
-        <Card className="lg:col-span-7 overflow-hidden">
-          <CardHeader className="pb-3 flex flex-row items-center justify-between">
-            <div>
-              <CardTitle className="flex items-center gap-2">
-                Live Mechanic Map
+      <div className="grid gap-5 sm:gap-6 lg:grid-cols-12">
+        <Card className="lg:col-span-7 overflow-hidden min-w-0">
+          <CardHeader className="pb-3 flex flex-col sm:flex-row sm:items-start sm:justify-between gap-2">
+            <div className="min-w-0">
+              <CardTitle className="flex flex-wrap items-center gap-2">
+                <span>Live Mechanic Map</span>
                 {effectiveOnline ? (
-                  <span className="relative flex h-2.5 w-2.5">
+                  <span className="relative flex h-2.5 w-2.5 shrink-0">
                     <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-green-400 opacity-75"></span>
                     <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-green-500"></span>
                   </span>
@@ -603,20 +603,20 @@ export default function RequestHelpPage() {
                   </span>
                 )}
               </CardTitle>
-              <CardDescription>
+              <CardDescription className="text-xs sm:text-sm">
                 {effectiveOnline
                   ? `${nearbyMechanics.length} online mechanic${nearbyMechanics.length === 1 ? '' : 's'} within 50 km • Click map to change your location`
                   : `${nearbyMechanics.length} saved mechanic${nearbyMechanics.length === 1 ? '' : 's'} within 100 km • Offline cache`}
               </CardDescription>
             </div>
             {location && (
-              <span className="text-xs font-mono text-muted-foreground hidden sm:inline">
+              <span className="text-xs font-mono text-muted-foreground hidden sm:inline shrink-0">
                 {location.lat.toFixed(4)}, {location.lng.toFixed(4)}
               </span>
             )}
           </CardHeader>
           <CardContent className="space-y-4">
-            <div className="w-full h-[380px] rounded-xl relative overflow-hidden border">
+            <div className="w-full h-[260px] sm:h-[320px] lg:h-[380px] rounded-xl relative overflow-hidden border">
               <DynamicMap
                 center={mapCenter}
                 zoom={13}
@@ -775,16 +775,16 @@ export default function RequestHelpPage() {
                         onClick={() =>
                           setSelectedMechanic((prev) => (prev?.id === m.id ? null : m))
                         }
-                        className={`text-left p-3 rounded-xl border transition-all ${
+                        className={`text-left p-3 rounded-xl border transition-all min-w-0 w-full ${
                           isSelected
                             ? 'border-primary bg-primary/5 ring-2 ring-primary/20'
                             : 'hover:bg-zinc-50 dark:hover:bg-zinc-900 border-zinc-200 dark:border-zinc-800'
                         }`}
                       >
                         <div className="flex items-start justify-between gap-2">
-                          <div className="font-semibold text-sm flex items-center gap-1.5">
-                            <Wrench className="w-3.5 h-3.5 text-green-600 shrink-0" />
-                            <span>{m.shop_name}</span>
+                          <div className="font-semibold text-sm flex items-start gap-1.5 min-w-0">
+                            <Wrench className="w-3.5 h-3.5 text-green-600 shrink-0 mt-0.5" />
+                            <span className="break-words leading-snug">{m.shop_name}</span>
                           </div>
                           <div className="flex items-center gap-1 shrink-0">
                             {idx === 0 && (
@@ -845,7 +845,7 @@ export default function RequestHelpPage() {
         </Card>
 
         {/* Breakdown Form Card */}
-        <Card className="lg:col-span-5 h-fit">
+        <Card className="lg:col-span-5 h-fit min-w-0">
           <CardHeader>
             <CardTitle>Breakdown Details</CardTitle>
             <CardDescription>Select your vehicle and problem to dispatch help.</CardDescription>
@@ -968,23 +968,25 @@ export default function RequestHelpPage() {
                 />
               </div>
 
-              <div className="p-3 border rounded-xl bg-zinc-50 dark:bg-zinc-900 flex items-center justify-between gap-2 text-xs">
-                <div className="flex items-center gap-2 text-green-600 dark:text-green-500 font-medium">
+              <div className="p-3 border rounded-xl bg-zinc-50 dark:bg-zinc-900 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+                <div className="flex items-center gap-2 text-green-600 dark:text-green-500 font-medium min-w-0 break-words">
                   <MapPin className="w-4 h-4 shrink-0" />
-                  {location
-                    ? `${
-                        locationSource === 'gps'
-                          ? 'Live GPS'
-                          : locationSource === 'manual'
-                            ? 'Map Pin'
-                            : 'Default City Center'
-                      }: ${location.lat.toFixed(4)}, ${location.lng.toFixed(4)}`
-                    : 'Detecting GPS location...'}
+                  <span>
+                    {location
+                      ? `${
+                          locationSource === 'gps'
+                            ? 'Live GPS'
+                            : locationSource === 'manual'
+                              ? 'Map Pin'
+                              : 'Default City Center'
+                        }: ${location.lat.toFixed(4)}, ${location.lng.toFixed(4)}`
+                      : 'Detecting GPS location...'}
+                  </span>
                 </div>
                 <button
                   type="button"
                   onClick={() => location && loadNearby(location.lat, location.lng)}
-                  className="underline text-muted-foreground hover:text-foreground"
+                  className="underline text-muted-foreground hover:text-foreground self-start sm:self-auto shrink-0"
                 >
                   Refresh Map
                 </button>

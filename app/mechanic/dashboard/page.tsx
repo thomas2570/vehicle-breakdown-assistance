@@ -45,19 +45,21 @@ export default async function MechanicDashboard() {
   )
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-6 sm:space-y-8">
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-3xl font-bold tracking-tight">Mechanic Hub</h1>
-          <p className="text-muted-foreground mt-2">
+        <div className="min-w-0">
+          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">Mechanic Hub</h1>
+          <p className="text-sm sm:text-base text-muted-foreground mt-1.5 sm:mt-2">
             Manage your availability and accept new breakdown requests.
           </p>
         </div>
 
-        <MechanicStatusToggle
-          providerId={provider?.id ?? null}
-          initialStatus={provider?.is_available || false}
-        />
+        <div className="w-full md:w-auto md:max-w-md">
+          <MechanicStatusToggle
+            providerId={provider?.id ?? null}
+            initialStatus={provider?.is_available || false}
+          />
+        </div>
       </div>
 
       {provider && (
@@ -75,14 +77,14 @@ export default async function MechanicDashboard() {
         />
       )}
 
-      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         <Card className="bg-primary/5 border-primary/20">
           <CardHeader className="flex flex-row items-center justify-between pb-2">
             <CardTitle className="text-sm font-medium">Active Jobs</CardTitle>
-            <Wrench className="h-4 w-4 text-primary" />
+            <Wrench className="h-4 w-4 text-primary shrink-0" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold mb-2">{activeJobsCount}</div>
+            <div className="text-xl sm:text-2xl font-bold mb-2">{activeJobsCount}</div>
             <Link href="/mechanic/dashboard/requests">
               <Button className="w-full">View Active Jobs</Button>
             </Link>
@@ -92,10 +94,10 @@ export default async function MechanicDashboard() {
         <Card>
           <CardHeader className="flex flex-row items-center justify-between pb-2">
             <CardTitle className="text-sm font-medium">Completed Jobs</CardTitle>
-            <CheckCircle2 className="h-4 w-4 text-green-500" />
+            <CheckCircle2 className="h-4 w-4 text-green-500 shrink-0" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold mb-2">{completedJobsCount}</div>
+            <div className="text-xl sm:text-2xl font-bold mb-2">{completedJobsCount}</div>
             <Link href="/mechanic/dashboard/history">
               <Button variant="outline" className="w-full">
                 View History
@@ -105,7 +107,7 @@ export default async function MechanicDashboard() {
         </Card>
       </div>
 
-      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-7">
+      <div className="grid gap-4 lg:grid-cols-7">
         <MechanicLiveFeed
           initialRequests={pendingRequests}
           mechanicLat={provider?.latitude}
@@ -113,7 +115,7 @@ export default async function MechanicDashboard() {
           currentProviderId={provider?.id ?? null}
         />
 
-        <div className="col-span-3 h-full min-h-[400px] border border-primary/20 rounded-xl overflow-hidden shadow-lg shadow-primary/5">
+        <div className="lg:col-span-3 h-[300px] sm:h-[360px] lg:h-full lg:min-h-[400px] border border-primary/20 rounded-xl overflow-hidden shadow-lg shadow-primary/5 min-w-0">
           <DynamicMap
             center={
               provider

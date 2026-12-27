@@ -57,7 +57,7 @@ export function CancelRequestButton({
               they will be notified of the cancellation.
             </DialogDescription>
           </DialogHeader>
-          <DialogFooter className="flex gap-2 sm:justify-end mt-4">
+          <DialogFooter className="flex flex-col-reverse sm:flex-row gap-2 sm:justify-end mt-4">
             <Button
               type="button"
               variant="outline"

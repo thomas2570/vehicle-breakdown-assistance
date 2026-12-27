@@ -208,7 +208,7 @@ export function AddVehicleForm() {
           </Button>
         }
       />
-      <DialogContent className="sm:max-w-lg overflow-visible">
+      <DialogContent className="sm:max-w-lg max-h-[calc(100dvh-2rem)] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Add a new vehicle</DialogTitle>
           <DialogDescription>
@@ -222,7 +222,7 @@ export function AddVehicleForm() {
           {/* Step 1: Vehicle Type */}
           <div className="space-y-1.5">
             <Label>Vehicle Type</Label>
-            <div className="grid grid-cols-4 gap-2">
+            <div className="grid grid-cols-4 gap-1.5 sm:gap-2">
               {VEHICLE_TYPES.map((vt) => {
                 const Icon = vt.icon
                 const active = vehicleType === vt.id
@@ -235,7 +235,7 @@ export function AddVehicleForm() {
                       setMake('')
                       setModel('')
                     }}
-                    className={`flex flex-col items-center justify-center gap-1 py-2.5 px-2 rounded-xl border text-xs font-medium transition-all ${
+                    className={`flex flex-col items-center justify-center gap-1 py-2.5 px-1 sm:px-2 rounded-xl border text-[11px] sm:text-xs font-medium transition-all ${
                       active
                         ? 'border-primary bg-primary/10 text-primary ring-2 ring-primary/20'
                         : 'border-zinc-200 dark:border-zinc-800 hover:bg-zinc-50 dark:hover:bg-zinc-900 text-muted-foreground'

@@ -111,7 +111,7 @@ export function ProviderProfileForm({
               id="service_type"
               name="service_type"
               defaultValue={provider?.service_type || 'MECHANIC'}
-              className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+              className="flex h-11 sm:h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-base md:text-sm"
             >
               {SERVICE_TYPES.map((st) => (
                 <option key={st.value} value={st.value}>
@@ -148,11 +148,11 @@ export function ProviderProfileForm({
             </div>
           </div>
 
-          <div className="flex flex-wrap gap-3 pt-2">
-            <Button type="button" variant="outline" onClick={handleUseGps}>
+          <div className="flex flex-col sm:flex-row gap-3 pt-2">
+            <Button type="button" variant="outline" onClick={handleUseGps} className="w-full sm:w-auto">
               Use My Current GPS
             </Button>
-            <Button type="submit" disabled={loading}>
+            <Button type="submit" disabled={loading} className="w-full sm:w-auto">
               {loading ? 'Saving...' : provider ? 'Save Changes' : 'Register Shop'}
             </Button>
           </div>

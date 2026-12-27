@@ -65,13 +65,13 @@ export function MechanicLocationBroadcaster({
   if (!providerId) return null
 
   return (
-    <div className="flex items-center gap-2 text-xs px-3 py-2 rounded-lg border bg-white dark:bg-zinc-950 text-muted-foreground">
+    <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs px-3 py-2 rounded-lg border bg-white dark:bg-zinc-950 text-muted-foreground min-w-0">
       <Navigation
-        className={`w-3.5 h-3.5 ${enabled ? 'text-green-500 animate-pulse' : 'text-zinc-400'}`}
+        className={`w-3.5 h-3.5 shrink-0 ${enabled ? 'text-green-500 animate-pulse' : 'text-zinc-400'}`}
       />
-      <span>{displayMsg}</span>
+      <span className="break-words">{displayMsg}</span>
       {coords && (
-        <span className="font-mono ml-auto">
+        <span className="font-mono sm:ml-auto whitespace-nowrap">
           {coords.lat.toFixed(4)}, {coords.lng.toFixed(4)}
         </span>
       )}

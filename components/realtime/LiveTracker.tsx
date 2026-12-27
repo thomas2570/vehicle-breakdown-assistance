@@ -142,11 +142,11 @@ export function LiveTracker({
 
   return (
     <Card className={`overflow-hidden transition-colors duration-500 ${display.color}`}>
-      <CardContent className="p-8 flex flex-col items-center text-center">
-        <div className="mb-6 p-4 bg-white/50 dark:bg-black/20 rounded-full shadow-sm">
+      <CardContent className="p-5 sm:p-8 flex flex-col items-center text-center">
+        <div className="mb-5 sm:mb-6 p-3.5 sm:p-4 bg-white/50 dark:bg-black/20 rounded-full shadow-sm">
           {display.icon}
         </div>
-        <h2 className="text-2xl font-bold tracking-tight mb-2">{display.title}</h2>
+        <h2 className="text-xl sm:text-2xl font-bold tracking-tight mb-2">{display.title}</h2>
         <p className="text-muted-foreground max-w-md">{display.desc}</p>
 
         <div className="mt-8 flex items-center justify-center gap-2 text-sm font-medium">

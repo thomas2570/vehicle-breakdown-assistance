@@ -33,10 +33,10 @@ export default async function MechanicRequestsPage() {
 
   if (!provider) {
     return (
-      <div className="max-w-2xl space-y-6">
+      <div className="max-w-2xl space-y-5 sm:space-y-6">
         <div>
-          <h1 className="text-3xl font-bold tracking-tight">Job Management</h1>
-          <p className="text-muted-foreground mt-2">
+          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">Job Management</h1>
+          <p className="text-sm sm:text-base text-muted-foreground mt-1.5 sm:mt-2">
             Register your service shop below to start viewing and accepting jobs.
           </p>
         </div>
@@ -70,11 +70,11 @@ export default async function MechanicRequestsPage() {
   )
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-3xl font-bold tracking-tight">Job Management</h1>
-          <p className="text-muted-foreground mt-2">
+    <div className="space-y-5 sm:space-y-6">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 sm:gap-4">
+        <div className="min-w-0">
+          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">Job Management</h1>
+          <p className="text-sm sm:text-base text-muted-foreground mt-1.5 sm:mt-2">
             Accept new jobs and update the status of your active requests.
           </p>
         </div>
@@ -88,24 +88,28 @@ export default async function MechanicRequestsPage() {
       </div>
 
       <Tabs defaultValue="pending" className="w-full">
-        <TabsList className="grid w-full max-w-md grid-cols-2">
-          <TabsTrigger value="active">Active Jobs ({activeRequests.length})</TabsTrigger>
-          <TabsTrigger value="pending">New Requests ({pendingRequests.length})</TabsTrigger>
+        <TabsList className="grid w-full max-w-md grid-cols-2 h-auto min-h-9">
+          <TabsTrigger value="active" className="text-xs sm:text-sm py-1.5 px-2 truncate">
+            Active Jobs ({activeRequests.length})
+          </TabsTrigger>
+          <TabsTrigger value="pending" className="text-xs sm:text-sm py-1.5 px-2 truncate">
+            New Requests ({pendingRequests.length})
+          </TabsTrigger>
         </TabsList>
 
-        <TabsContent value="active" className="mt-6">
-          <div className="grid gap-6 md:grid-cols-2">
+        <TabsContent value="active" className="mt-5 sm:mt-6">
+          <div className="grid gap-5 sm:gap-6 lg:grid-cols-2">
             {activeRequests.length > 0 ? (
               activeRequests.map((request) => (
-                <Card key={request.id} className="border-primary/20 shadow-md">
+                <Card key={request.id} className="border-primary/20 shadow-md min-w-0">
                   <CardHeader className="bg-primary/5 pb-4 border-b">
-                    <div className="flex justify-between items-start">
-                      <div>
-                        <CardTitle className="text-xl capitalize">
+                    <div className="flex flex-wrap justify-between items-start gap-2">
+                      <div className="min-w-0">
+                        <CardTitle className="text-lg sm:text-xl capitalize break-words">
                           {request.problem_type.toLowerCase().replace(/_/g, ' ')}
                         </CardTitle>
-                        <CardDescription className="mt-1 flex items-center gap-1 text-primary font-medium">
-                          <span className="relative flex h-2 w-2 mr-1">
+                        <CardDescription className="mt-1 flex items-center gap-1 text-primary font-medium text-xs sm:text-sm">
+                          <span className="relative flex h-2 w-2 mr-1 shrink-0">
                             <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-primary opacity-75"></span>
                             <span className="relative inline-flex rounded-full h-2 w-2 bg-primary"></span>
                           </span>
@@ -114,32 +118,32 @@ export default async function MechanicRequestsPage() {
                       </div>
                     </div>
                   </CardHeader>
-                  <CardContent className="pt-6 space-y-4">
-                    <div className="grid grid-cols-2 gap-4 text-sm">
-                      <div className="space-y-1">
+                  <CardContent className="pt-5 sm:pt-6 space-y-4">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4 text-sm">
+                      <div className="space-y-1 min-w-0 break-words">
                         <span className="text-muted-foreground flex items-center gap-1">
-                          <User className="w-3 h-3" /> Customer
+                          <User className="w-3 h-3 shrink-0" /> Customer
                         </span>
                         <p className="font-medium">{request.customer_name || 'Customer'}</p>
                         {request.customer_phone && (
                           <p className="text-muted-foreground">{request.customer_phone}</p>
                         )}
                       </div>
-                      <div className="space-y-1">
+                      <div className="space-y-1 min-w-0 break-words">
                         <span className="text-muted-foreground flex items-center gap-1">
-                          <Car className="w-3 h-3" /> Vehicle
+                          <Car className="w-3 h-3 shrink-0" /> Vehicle
                         </span>
                         <p className="font-medium">
                           {request.vehicle_make} {request.vehicle_model}
                         </p>
-                        <p className="text-muted-foreground font-mono">
+                        <p className="text-muted-foreground font-mono text-xs sm:text-sm break-all">
                           {request.vehicle_registration}
                         </p>
                       </div>
                     </div>
 
-                    <div className="mt-4 w-full h-48 rounded-xl relative overflow-hidden flex items-center justify-center border border-zinc-300 dark:border-zinc-800">
-                      <div className="absolute top-2 left-2 bg-white/90 dark:bg-zinc-900/90 backdrop-blur p-2 rounded shadow-sm text-xs font-mono border border-zinc-200 dark:border-zinc-800 z-[400]">
+                    <div className="mt-4 w-full h-48 sm:h-56 rounded-xl relative overflow-hidden flex items-center justify-center border border-zinc-300 dark:border-zinc-800">
+                      <div className="absolute top-2 left-2 max-w-[calc(100%-1rem)] bg-white/90 dark:bg-zinc-900/90 backdrop-blur p-1.5 sm:p-2 rounded shadow-sm text-[11px] sm:text-xs font-mono border border-zinc-200 dark:border-zinc-800 z-[400]">
                         <span className="text-muted-foreground">Customer Location</span>
                         <br />
                         Lat: {request.latitude.toFixed(5)} <br />
@@ -279,38 +283,38 @@ export default async function MechanicRequestsPage() {
           </div>
         </TabsContent>
 
-        <TabsContent value="pending" className="mt-6">
-          <div className="grid gap-6 md:grid-cols-2">
+        <TabsContent value="pending" className="mt-5 sm:mt-6">
+          <div className="grid gap-5 sm:gap-6 lg:grid-cols-2">
             {pendingRequests.length > 0 ? (
               pendingRequests.map((request) => (
-                <Card key={request.id}>
+                <Card key={request.id} className="min-w-0">
                   <CardHeader>
-                    <div className="flex justify-between items-start">
-                      <div>
-                        <CardTitle className="text-xl capitalize">
+                    <div className="flex flex-wrap justify-between items-start gap-2">
+                      <div className="min-w-0">
+                        <CardTitle className="text-lg sm:text-xl capitalize break-words">
                           {request.problem_type.toLowerCase().replace(/_/g, ' ')}
                         </CardTitle>
                         <CardDescription className="mt-1 flex items-center gap-1">
-                          <Clock className="w-3 h-3" /> Reported{' '}
+                          <Clock className="w-3 h-3 shrink-0" /> Reported{' '}
                           {new Date(request.created_at).toLocaleTimeString()}
                         </CardDescription>
                       </div>
-                      <span className="text-xs font-medium px-2 py-1 rounded-full bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300">
+                      <span className="text-xs font-medium px-2 py-1 rounded-full bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300 whitespace-nowrap shrink-0">
                         {request.status.replace(/_/g, ' ')}
                       </span>
                     </div>
                   </CardHeader>
                   <CardContent className="space-y-4">
-                    <div className="grid grid-cols-2 gap-4 text-sm">
-                      <div className="space-y-1">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4 text-sm">
+                      <div className="space-y-1 min-w-0 break-words">
                         <span className="text-muted-foreground flex items-center gap-1">
-                          <User className="w-3 h-3" /> Customer
+                          <User className="w-3 h-3 shrink-0" /> Customer
                         </span>
                         <p className="font-medium">{request.customer_name || 'Customer'}</p>
                       </div>
-                      <div className="space-y-1">
+                      <div className="space-y-1 min-w-0 break-words">
                         <span className="text-muted-foreground flex items-center gap-1">
-                          <Car className="w-3 h-3" /> Vehicle
+                          <Car className="w-3 h-3 shrink-0" /> Vehicle
                         </span>
                         <p className="font-medium">
                           {request.vehicle_make} {request.vehicle_model}
@@ -320,9 +324,9 @@ export default async function MechanicRequestsPage() {
 
                     <div className="p-3 bg-zinc-100 dark:bg-zinc-900 rounded-md">
                       <span className="text-sm text-muted-foreground flex items-center gap-1 mb-1">
-                        <MapPin className="w-3 h-3" /> Location
+                        <MapPin className="w-3 h-3 shrink-0" /> Location
                       </span>
-                      <p className="text-sm font-medium">
+                      <p className="text-xs sm:text-sm font-medium break-words">
                         Lat: {request.latitude.toFixed(5)}, Lng: {request.longitude.toFixed(5)}
                       </p>
                     </div>
@@ -336,7 +340,7 @@ export default async function MechanicRequestsPage() {
                       </div>
                     )}
                   </CardContent>
-                  <CardFooter className="border-t pt-4 flex gap-2">
+                  <CardFooter className="border-t pt-4 flex flex-wrap gap-2">
                     <AcceptJobButton requestId={request.id} providerId={provider.id} />
                     {request.status === 'PROVIDER_ASSIGNED' && (
                       <RejectJobButton requestId={request.id} />

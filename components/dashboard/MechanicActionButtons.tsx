@@ -37,7 +37,7 @@ export function AcceptJobButton({
 
   return (
     <Button
-      className="flex-1 text-base h-11 bg-green-600 hover:bg-green-700 text-white"
+      className="flex-1 min-w-[140px] text-sm sm:text-base h-11 bg-green-600 hover:bg-green-700 text-white"
       onClick={handleAccept}
       disabled={isLoading}
     >
@@ -65,7 +65,7 @@ export function RejectJobButton({ requestId }: { requestId: number }) {
   return (
     <Button
       variant="outline"
-      className="h-11 text-red-600 border-red-200 hover:bg-red-50"
+      className="h-11 flex-1 sm:flex-none text-red-600 border-red-200 hover:bg-red-50"
       onClick={handleReject}
       disabled={isLoading}
     >
@@ -221,16 +221,16 @@ export function MechanicQuoteForm({
       onSubmit={handleQuote}
       className="w-full space-y-2 p-3 rounded-xl border bg-zinc-50 dark:bg-zinc-900/60"
     >
-      <div className="flex items-center justify-between text-xs font-medium">
+      <div className="flex flex-wrap items-center justify-between gap-1 text-xs font-medium">
         <span className="flex items-center gap-1">
-          <IndianRupee className="w-3.5 h-3.5 text-emerald-600" />
+          <IndianRupee className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
           Service Quote (Escrow Protected)
         </span>
         {existingAmount != null && (
           <span className="text-muted-foreground">Current: ₹{Math.round(existingAmount)}</span>
         )}
       </div>
-      <div className="flex gap-2">
+      <div className="flex flex-col sm:flex-row gap-2">
         <Input
           type="number"
           min={50}
@@ -238,7 +238,7 @@ export function MechanicQuoteForm({
           placeholder="Amount ₹"
           value={amount}
           onChange={(e) => setAmount(e.target.value)}
-          className="h-9 w-32"
+          className="h-10 sm:h-9 w-full sm:w-28"
           required
         />
         <Input
@@ -246,9 +246,9 @@ export function MechanicQuoteForm({
           placeholder="Parts/service note (optional)"
           value={notes}
           onChange={(e) => setNotes(e.target.value)}
-          className="h-9 flex-1"
+          className="h-10 sm:h-9 w-full sm:flex-1"
         />
-        <Button type="submit" size="sm" className="h-9 shrink-0" disabled={submitting}>
+        <Button type="submit" size="sm" className="h-10 sm:h-9 w-full sm:w-auto shrink-0" disabled={submitting}>
           {submitting ? 'Sending...' : existingAmount != null ? 'Update Quote' : 'Send Quote'}
         </Button>
       </div>

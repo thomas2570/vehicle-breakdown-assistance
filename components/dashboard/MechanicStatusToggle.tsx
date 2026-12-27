@@ -53,18 +53,18 @@ export function MechanicStatusToggle({
   }
 
   return (
-    <div className="flex items-center space-x-3 bg-white dark:bg-zinc-950 border rounded-xl p-4 shadow-sm">
+    <div className="flex items-center gap-3 bg-white dark:bg-zinc-950 border rounded-xl p-3.5 sm:p-4 shadow-sm w-full">
       <Switch
         id="availability"
         checked={isAvailable}
         onCheckedChange={handleToggle}
         disabled={isPending || !providerId}
       />
-      <div className="flex flex-col">
-        <Label htmlFor="availability" className="font-semibold text-base cursor-pointer">
+      <div className="flex flex-col flex-1 min-w-0">
+        <Label htmlFor="availability" className="font-semibold text-sm sm:text-base cursor-pointer">
           {isAvailable ? 'Available for Jobs' : 'Offline'}
         </Label>
-        <span className="text-xs text-muted-foreground">
+        <span className="text-xs text-muted-foreground leading-snug">
           {!providerId
             ? 'Register your shop profile to go online.'
             : isAvailable
@@ -73,8 +73,8 @@ export function MechanicStatusToggle({
         </span>
       </div>
 
-      <div className="ml-auto">
-        <div className="relative flex h-4 w-4">
+      <div className="shrink-0">
+        <div className="relative flex h-3.5 w-3.5 sm:h-4 sm:w-4">
           {isAvailable && (
             <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-green-400 opacity-75"></span>
           )}

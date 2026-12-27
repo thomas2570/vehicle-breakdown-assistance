@@ -12,21 +12,21 @@ export default async function SettingsPage() {
   if (!session) redirect('/login')
 
   return (
-    <div className="max-w-2xl space-y-6">
+    <div className="max-w-2xl space-y-5 sm:space-y-6">
       <div>
-        <h1 className="text-3xl font-bold tracking-tight">My Profile</h1>
-        <p className="text-muted-foreground mt-2">
+        <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">My Profile</h1>
+        <p className="text-sm sm:text-base text-muted-foreground mt-1.5 sm:mt-2">
           Your verified RescueRoad driver profile and account details.
         </p>
       </div>
 
       <Card>
-        <CardHeader className="flex flex-row items-center justify-between">
-          <div>
+        <CardHeader className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div className="min-w-0">
             <CardTitle>Profile Details</CardTitle>
             <CardDescription>Your registered driver profile details.</CardDescription>
           </div>
-          <span className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase px-2.5 py-1 rounded-full bg-primary/10 text-primary">
+          <span className="inline-flex self-start sm:self-auto items-center gap-1.5 text-xs font-semibold uppercase px-2.5 py-1 rounded-full bg-primary/10 text-primary shrink-0">
             <ShieldCheck className="w-3.5 h-3.5" />
             {session.role}
           </span>

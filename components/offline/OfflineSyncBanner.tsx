@@ -171,20 +171,20 @@ export function OfflineSyncBanner() {
 
   return (
     <div
-      className={`mb-5 rounded-xl border px-4 py-3 text-sm shadow-sm ${
+      className={`mb-4 sm:mb-5 rounded-xl border px-3 sm:px-4 py-3 text-xs sm:text-sm shadow-sm ${
         !effectiveOnline
           ? 'bg-amber-50 border-amber-200 text-amber-950'
           : 'bg-blue-50 border-blue-200 text-blue-950'
       }`}
     >
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex items-start gap-2.5">
+        <div className="flex items-start gap-2.5 min-w-0">
           {!effectiveOnline ? (
             <WifiOff className="h-4 w-4 text-amber-600 shrink-0 mt-0.5" />
           ) : (
             <UploadCloud className="h-4 w-4 text-blue-600 shrink-0 mt-0.5" />
           )}
-          <div>
+          <div className="min-w-0 break-words">
             <p className="font-semibold">
               {!effectiveOnline
                 ? 'Offline Dead-Zone Mode Active'
@@ -237,7 +237,7 @@ export function OfflineSyncBanner() {
               className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 rounded-lg bg-white/80 px-3 py-2 text-xs border border-black/10"
             >
               <div className="min-w-0">
-                <p className="font-medium text-zinc-900 truncate">
+                <p className="font-medium text-zinc-900 break-words">
                   {item.vehicleLabel} • {item.problemType.replace(/_/g, ' ')}
                   {item.targetProviderName
                     ? ` → ${item.targetProviderName}`

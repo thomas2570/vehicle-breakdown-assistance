@@ -25,10 +25,10 @@ export default async function MechanicHistoryPage() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5 sm:space-y-6">
       <div>
-        <h1 className="text-3xl font-bold tracking-tight">Job History</h1>
-        <p className="text-muted-foreground mt-2">
+        <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">Job History</h1>
+        <p className="text-sm sm:text-base text-muted-foreground mt-1.5 sm:mt-2">
           A record of all your completed and cancelled jobs.
         </p>
       </div>
@@ -42,42 +42,44 @@ export default async function MechanicHistoryPage() {
         </CardHeader>
         <CardContent>
           {requests.length > 0 ? (
-            <div className="space-y-6">
+            <div className="space-y-4 sm:space-y-5">
               {requests.map((request) => (
                 <div
                   key={request.id}
-                  className="flex flex-col md:flex-row md:items-center p-4 border rounded-xl hover:bg-zinc-50 dark:hover:bg-zinc-900/50 transition-colors"
+                  className="flex flex-col md:flex-row md:items-center gap-3 md:gap-4 p-3.5 sm:p-4 border rounded-xl hover:bg-zinc-50 dark:hover:bg-zinc-900/50 transition-colors"
                 >
-                  <div className="bg-zinc-100 dark:bg-zinc-800 p-3 rounded-full mr-4 self-start md:self-center mb-4 md:mb-0">
+                  <div className="bg-zinc-100 dark:bg-zinc-800 p-2.5 sm:p-3 rounded-full self-start md:self-center shrink-0">
                     <CheckCircle2
-                      className={`h-6 w-6 ${
+                      className={`h-5 w-5 sm:h-6 sm:w-6 ${
                         request.status === 'COMPLETED' ? 'text-green-500' : 'text-zinc-400'
                       }`}
                     />
                   </div>
 
-                  <div className="space-y-1 flex-1">
-                    <p className="font-semibold capitalize text-lg">
+                  <div className="space-y-1 flex-1 min-w-0 break-words">
+                    <p className="font-semibold capitalize text-base sm:text-lg">
                       {request.problem_type.toLowerCase().replace(/_/g, ' ')}
                     </p>
-                    <div className="flex gap-4 text-sm text-muted-foreground mt-1">
+                    <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs sm:text-sm text-muted-foreground mt-1">
                       <span className="flex items-center gap-1">
-                        <User className="w-3 h-3" /> {request.customer_name || 'Customer'}
+                        <User className="w-3 h-3 shrink-0" /> {request.customer_name || 'Customer'}
                       </span>
                       <span className="flex items-center gap-1">
-                        <Car className="w-3 h-3" /> {request.vehicle_make}{' '}
+                        <Car className="w-3 h-3 shrink-0" /> {request.vehicle_make}{' '}
                         {request.vehicle_model}
                       </span>
                     </div>
-                    <p className="text-sm text-muted-foreground flex items-center gap-1 mt-1">
-                      <MapPin className="w-3 h-3" /> Lat: {request.latitude.toFixed(4)}, Lng:{' '}
-                      {request.longitude.toFixed(4)}
+                    <p className="text-xs sm:text-sm text-muted-foreground flex items-center gap-1 mt-1">
+                      <MapPin className="w-3 h-3 shrink-0" />
+                      <span>
+                        Lat: {request.latitude.toFixed(4)}, Lng: {request.longitude.toFixed(4)}
+                      </span>
                     </p>
                   </div>
 
-                  <div className="text-right mt-4 md:mt-0">
+                  <div className="text-left md:text-right shrink-0 pt-2 md:pt-0 border-t md:border-t-0">
                     <div
-                      className={`text-sm font-medium capitalize px-3 py-1 rounded-full inline-block ${
+                      className={`text-xs sm:text-sm font-medium capitalize px-3 py-1 rounded-full inline-block ${
                         request.status === 'COMPLETED'
                           ? 'bg-green-100 text-green-700 dark:bg-green-950/50 dark:text-green-400'
                           : 'bg-zinc-100 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-400'
@@ -85,7 +87,7 @@ export default async function MechanicHistoryPage() {
                     >
                       {request.status.toLowerCase()}
                     </div>
-                    <div className="text-xs text-muted-foreground mt-2 font-medium">
+                    <div className="text-xs text-muted-foreground mt-1.5 font-medium">
                       {new Date(request.created_at).toLocaleString()}
                     </div>
                   </div>

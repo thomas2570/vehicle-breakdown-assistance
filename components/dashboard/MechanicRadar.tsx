@@ -51,7 +51,7 @@ export function MechanicRadar({ mechanics: initialMechanics, selectedMechanicId,
   }
 
   return (
-    <div className="relative w-full h-[300px] md:h-[400px] rounded-2xl bg-zinc-950 overflow-hidden border border-zinc-800 shadow-inner flex items-center justify-center">
+    <div className="relative w-full h-[260px] sm:h-[320px] md:h-[400px] rounded-2xl bg-zinc-950 overflow-hidden border border-zinc-800 shadow-inner flex items-center justify-center">
       
       {/* Radar Background Circles */}
       <div className="absolute inset-0 flex items-center justify-center">
@@ -136,7 +136,7 @@ export function MechanicRadar({ mechanics: initialMechanics, selectedMechanicId,
       })}
 
       {/* Stats Overlay */}
-      <div className="absolute top-4 left-4 z-20 bg-zinc-900/80 backdrop-blur-sm border border-zinc-800 rounded-lg p-3 text-xs">
+      <div className="absolute top-3 left-3 sm:top-4 sm:left-4 z-20 max-w-[calc(100%-1.5rem)] bg-zinc-900/80 backdrop-blur-sm border border-zinc-800 rounded-lg p-2.5 sm:p-3 text-[11px] sm:text-xs">
         <div className="flex items-center gap-2 mb-1">
           <span className="relative flex h-2 w-2">
             <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-green-400 opacity-75"></span>

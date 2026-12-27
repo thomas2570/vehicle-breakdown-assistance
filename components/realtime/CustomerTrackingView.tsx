@@ -394,8 +394,8 @@ export function CustomerTrackingView({
   }
 
   return (
-    <div className="grid md:grid-cols-3 gap-6">
-      <div className="md:col-span-1 space-y-6">
+    <div className="grid lg:grid-cols-3 gap-5 sm:gap-6">
+      <div className="lg:col-span-1 space-y-5 sm:space-y-6 min-w-0">
         <Card className={`overflow-hidden transition-colors duration-500 ${statusDisplay.color}`}>
           <CardContent className="p-6 flex flex-col items-center text-center">
             <div className="mb-4 p-3 bg-white/60 dark:bg-black/20 rounded-full shadow-sm">
@@ -513,13 +513,13 @@ export function CustomerTrackingView({
         {request.provider_id && (
           <Card>
             <CardHeader className="pb-2">
-              <CardTitle className="text-sm flex items-center justify-between gap-2">
+              <CardTitle className="text-sm flex flex-wrap items-center justify-between gap-2">
                 <span className="flex items-center gap-1.5">
-                  <IndianRupee className="w-4 h-4 text-emerald-600" />
+                  <IndianRupee className="w-4 h-4 text-emerald-600 shrink-0" />
                   Protected Escrow Payment
                 </span>
                 {request.arrival_verified && (
-                  <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300">
+                  <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300 whitespace-nowrap">
                     Arrival Verified (≤ 50 m)
                   </span>
                 )}
@@ -545,11 +545,11 @@ export function CustomerTrackingView({
                       <p className="text-muted-foreground mt-1">{request.quote_notes}</p>
                     )}
                   </div>
-                  <div className="flex gap-2">
+                  <div className="flex flex-col sm:flex-row gap-2">
                     <Button
                       type="button"
                       size="sm"
-                      className="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white"
+                      className="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white h-9 sm:h-8"
                       disabled={paymentBusy}
                       onClick={() => handlePaymentAction('authorize-payment')}
                     >
@@ -559,6 +559,7 @@ export function CustomerTrackingView({
                       type="button"
                       size="sm"
                       variant="outline"
+                      className="h-9 sm:h-8"
                       onClick={() => setShowDisputeBox((v) => !v)}
                     >
                       Dispute
@@ -585,11 +586,11 @@ export function CustomerTrackingView({
                     </div>
 
                     {request.status === 'COMPLETED' && (
-                      <div className="flex gap-2">
+                      <div className="flex flex-col sm:flex-row gap-2">
                         <Button
                           type="button"
                           size="sm"
-                          className="flex-1 bg-green-600 hover:bg-green-700 text-white"
+                          className="flex-1 bg-green-600 hover:bg-green-700 text-white h-9 sm:h-8"
                           disabled={paymentBusy}
                           onClick={() => handlePaymentAction('capture-payment')}
                         >
@@ -599,7 +600,7 @@ export function CustomerTrackingView({
                           type="button"
                           size="sm"
                           variant="outline"
-                          className="text-red-600"
+                          className="text-red-600 h-9 sm:h-8"
                           onClick={() => setShowDisputeBox((v) => !v)}
                         >
                           Report Issue
@@ -610,18 +611,18 @@ export function CustomerTrackingView({
                 )}
 
               {request.payment_status === 'CAPTURED' && request.quoted_amount != null && (
-                <div className="p-2.5 rounded-lg bg-green-50 dark:bg-green-950/30 border border-green-200 dark:border-green-900 flex items-center justify-between">
-                  <div>
+                <div className="p-2.5 rounded-lg bg-green-50 dark:bg-green-950/30 border border-green-200 dark:border-green-900 flex items-center justify-between gap-2">
+                  <div className="min-w-0">
                     <p className="font-semibold text-green-700 dark:text-green-400">
                       Paid &amp; Confirmed
                     </p>
                     {request.escrow_token && (
-                      <p className="text-[10px] font-mono text-muted-foreground mt-0.5">
+                      <p className="text-[10px] font-mono text-muted-foreground mt-0.5 break-all">
                         Ref: {request.escrow_token}
                       </p>
                     )}
                   </div>
-                  <span className="font-bold text-sm">₹{Math.round(request.quoted_amount)}</span>
+                  <span className="font-bold text-sm shrink-0">₹{Math.round(request.quoted_amount)}</span>
                 </div>
               )}
 
@@ -769,7 +770,7 @@ export function CustomerTrackingView({
         </Card>
       </div>
 
-      <div className="md:col-span-2">
+      <div className="lg:col-span-2 min-w-0">
         <Card className="h-full">
           <CardHeader>
             <CardTitle>Live Map &amp; Route</CardTitle>
@@ -778,7 +779,7 @@ export function CustomerTrackingView({
             </CardDescription>
           </CardHeader>
           <CardContent>
-            <div className="w-full h-[460px] rounded-xl relative overflow-hidden border">
+            <div className="w-full h-[300px] sm:h-[380px] lg:h-[460px] rounded-xl relative overflow-hidden border">
               <DynamicMap
                 center={[request.latitude, request.longitude]}
                 zoom={14}
