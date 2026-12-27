@@ -6,6 +6,7 @@ import random
 import time
 from collections import defaultdict
 from datetime import datetime, timedelta, timezone
+from functools import lru_cache
 
 from sqlalchemy.orm import Session
 
@@ -224,6 +225,7 @@ def compute_wr_sensitivity_sweep(candidates: list[dict]) -> list[SensitivityPoin
     return sweep
 
 
+@lru_cache(maxsize=8)
 def run_ablation_benchmark(
     sample_size: int = 250,
 ) -> tuple[list[AblationModelMetric], list[ScenarioComparisonMetric], list[SensitivityPoint], EkfMlTelemetry]:
@@ -525,36 +527,44 @@ def build_admin_evaluation(db: Session, sample_size: int = 250) -> AdminEvaluati
     now = datetime.utcnow()
     cutoff = now - timedelta(days=DPDP_RETENTION_DAYS)
 
-    users = db.query(User).all()
-    providers = db.query(Provider).all()
-    breakdowns = db.query(BreakdownRequest).all()
+    user_roles = db.query(User.role).all()
+    provider_rows = db.query(Provider.is_available, Provider.completed_jobs).all()
+    breakdown_rows = db.query(
+        BreakdownRequest.status,
+        BreakdownRequest.client_outbox_id,
+        BreakdownRequest.arrival_verified,
+        BreakdownRequest.payment_status,
+        BreakdownRequest.dispatch_latency_ms,
+        BreakdownRequest.privacy_anonymized_at,
+        BreakdownRequest.created_at,
+    ).all()
 
-    customers_count = sum(1 for u in users if (u.role or "").lower() == "customer")
-    mechanics_count = sum(1 for u in users if (u.role or "").lower() == "mechanic")
-    admins_count = sum(1 for u in users if (u.role or "").lower() == "admin")
+    customers_count = sum(1 for (role,) in user_roles if (role or "").lower() == "customer")
+    mechanics_count = sum(1 for (role,) in user_roles if (role or "").lower() == "mechanic")
+    admins_count = sum(1 for (role,) in user_roles if (role or "").lower() == "admin")
 
-    online_providers = sum(1 for p in providers if p.is_available)
-    verified_providers = sum(1 for p in providers if (p.completed_jobs or 0) > 0)
+    online_providers = sum(1 for is_avail, _jobs in provider_rows if is_avail)
+    verified_providers = sum(1 for _is_avail, jobs in provider_rows if (jobs or 0) > 0)
 
-    active_breakdowns = sum(1 for b in breakdowns if (b.status or "").upper() in ACTIVE_STATUSES)
-    completed_breakdowns = sum(1 for b in breakdowns if (b.status or "").upper() == "COMPLETED")
-    offline_synced_count = sum(1 for b in breakdowns if b.client_outbox_id)
-    geofence_verified_count = sum(1 for b in breakdowns if b.arrival_verified)
-    disputed_count = sum(1 for b in breakdowns if (b.payment_status or "").upper() == "DISPUTED")
-    dispute_rate_pct = round((disputed_count / len(breakdowns)) * 100.0, 2) if breakdowns else 0.0
+    active_breakdowns = sum(1 for b in breakdown_rows if (b.status or "").upper() in ACTIVE_STATUSES)
+    completed_breakdowns = sum(1 for b in breakdown_rows if (b.status or "").upper() == "COMPLETED")
+    offline_synced_count = sum(1 for b in breakdown_rows if b.client_outbox_id)
+    geofence_verified_count = sum(1 for b in breakdown_rows if b.arrival_verified)
+    disputed_count = sum(1 for b in breakdown_rows if (b.payment_status or "").upper() == "DISPUTED")
+    dispute_rate_pct = round((disputed_count / len(breakdown_rows)) * 100.0, 2) if breakdown_rows else 0.0
 
-    live_latencies = [float(b.dispatch_latency_ms) for b in breakdowns if b.dispatch_latency_ms is not None]
+    live_latencies = [float(b.dispatch_latency_ms) for b in breakdown_rows if b.dispatch_latency_ms is not None]
     live_avg = round(sum(live_latencies) / len(live_latencies), 2) if live_latencies else None
     live_p95 = _percentile(live_latencies, 95)
 
     eligible_for_cleanup = sum(
         1
-        for b in breakdowns
+        for b in breakdown_rows
         if (b.status or "").upper() in CLOSED_STATUSES
         and b.privacy_anonymized_at is None
         and b.created_at.replace(tzinfo=None) <= cutoff
     )
-    anonymized_dates = [b.privacy_anonymized_at for b in breakdowns if b.privacy_anonymized_at is not None]
+    anonymized_dates = [b.privacy_anonymized_at for b in breakdown_rows if b.privacy_anonymized_at is not None]
 
     ablation_models, scenario_rows, sweep, ekf_ml = run_ablation_benchmark(sample_size=sample_size)
     model_d = next(m for m in ablation_models if m.model_key == "D")
@@ -619,14 +629,14 @@ def build_admin_evaluation(db: Session, sample_size: int = 250) -> AdminEvaluati
 
     return AdminEvaluationResponse(
         telemetry=PlatformRoleTelemetry(
-            total_users=len(users),
+            total_users=len(user_roles),
             customers_count=customers_count,
             mechanics_count=mechanics_count,
             admins_count=admins_count,
-            total_providers=len(providers),
+            total_providers=len(provider_rows),
             online_providers=online_providers,
             verified_providers=verified_providers,
-            total_breakdowns=len(breakdowns),
+            total_breakdowns=len(breakdown_rows),
             active_breakdowns=active_breakdowns,
             completed_breakdowns=completed_breakdowns,
             offline_synced_count=offline_synced_count,

@@ -13,12 +13,13 @@ from app.schemas.auth import (
 from app.security.dependencies import get_current_user, require_roles
 from app.security.jwt import create_access_token
 from app.security.rate_limit import (
-    assert_not_locked,
+    check_login_rate_limits,
     clear_rate_limit,
     enforce_rate_limit,
     get_client_ip,
     record_auth_failure,
 )
+from app.services.provider_service import get_provider_for_user
 from app.services.auth_service import (
     authenticate_user,
     create_user,
@@ -116,6 +117,24 @@ def register(
     return user
 
 
+def _to_public_user_response(user) -> UserResponse:
+    configured_admin = (settings.admin_email or "").strip().lower()
+    if (
+        configured_admin
+        and (user.role or "").lower() == "admin"
+        and (user.email or "").strip().lower() != configured_admin
+    ):
+        return UserResponse(
+            id=user.id,
+            full_name=user.full_name,
+            email=user.email,
+            phone=user.phone,
+            role="customer",
+            created_at=user.created_at,
+        )
+    return UserResponse.model_validate(user)
+
+
 @router.post(
     "/login",
     response_model=TokenResponse,
@@ -127,24 +146,18 @@ def login(
 ):
     """
     Login using email or phone number with brute-force IP & account lockouts.
+    Returns access_token plus user profile and mechanic provider_id in one round trip.
     """
     client_ip = get_client_ip(request)
     identifier = (form_data.username or "").strip().lower()
 
-    enforce_rate_limit(
+    has_acct_bucket = check_login_rate_limits(
         db,
-        scope="login_ip",
-        identifier=client_ip,
-        max_requests=20,
-        window_seconds=300,
-        lockout_seconds=600,
-        detail_prefix="Too many login attempts from your network",
-    )
-    assert_not_locked(
-        db,
-        scope="login_acct",
+        client_ip=client_ip,
         identifier=identifier,
-        detail_prefix="Too many failed login attempts for this account",
+        ip_max_requests=20,
+        ip_window_seconds=300,
+        ip_lockout_seconds=600,
     )
 
     user = authenticate_user(
@@ -171,7 +184,15 @@ def login(
             },
         )
 
-    clear_rate_limit(db, scope="login_acct", identifier=identifier)
+    if has_acct_bucket:
+        clear_rate_limit(db, scope="login_acct", identifier=identifier)
+
+    public_user = _to_public_user_response(user)
+    provider_id: int | None = None
+    if (public_user.role or "").lower() == "mechanic":
+        provider = get_provider_for_user(db, user)
+        if provider is not None:
+            provider_id = provider.id
 
     token = create_access_token(
         subject=str(user.id),
@@ -180,6 +201,8 @@ def login(
     return TokenResponse(
         access_token=token,
         token_type="bearer",
+        user=public_user,
+        provider_id=provider_id,
     )
 
 
@@ -194,22 +217,7 @@ def get_me(
     Return the currently authenticated user.
     If ADMIN_EMAIL is configured, only that exact email retains admin role.
     """
-    configured_admin = (settings.admin_email or "").strip().lower()
-    if (
-        configured_admin
-        and (current_user.role or "").lower() == "admin"
-        and (current_user.email or "").strip().lower() != configured_admin
-    ):
-        return UserResponse(
-            id=current_user.id,
-            full_name=current_user.full_name,
-            email=current_user.email,
-            phone=current_user.phone,
-            role="customer",
-            created_at=current_user.created_at,
-        )
-
-    return current_user
+    return _to_public_user_response(current_user)
 
 
 @router.get(

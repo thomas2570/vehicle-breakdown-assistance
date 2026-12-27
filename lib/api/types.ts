@@ -54,6 +54,8 @@ export interface BackendUser {
 export interface TokenResponse {
   access_token: string
   token_type: string
+  user?: BackendUser | null
+  provider_id?: number | null
 }
 
 export interface Vehicle {

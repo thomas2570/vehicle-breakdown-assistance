@@ -64,22 +64,25 @@ export async function login(formData: FormData) {
     }
   }
 
-  const { data: user, error: meError } = await backendFetch<BackendUser>(
-    '/api/v1/auth/me',
-    {
-      token: tokenData.access_token,
+  let user: BackendUser | null = tokenData.user ?? null
+  if (!user) {
+    const { data: fetchedUser, error: meError } = await backendFetch<BackendUser>(
+      '/api/v1/auth/me',
+      {
+        token: tokenData.access_token,
+      }
+    )
+    if (meError || !fetchedUser) {
+      return { error: meError || 'Could not load user profile' }
     }
-  )
-
-  if (meError || !user) {
-    return { error: meError || 'Could not load user profile' }
+    user = fetchedUser
   }
 
   const role: UserRole =
     user.role === 'mechanic' || user.role === 'admin' ? user.role : 'customer'
 
-  let providerId: number | null = null
-  if (role === 'mechanic') {
+  let providerId: number | null = tokenData.provider_id ?? null
+  if (role === 'mechanic' && providerId == null) {
     const { data: ownProvider } = await backendFetch<Provider>('/api/v1/providers/me', {
       token: tokenData.access_token,
     })
@@ -88,8 +91,7 @@ export async function login(formData: FormData) {
     }
   }
 
-  await setSessionCookies(tokenData.access_token, role, providerId)
-  revalidatePath('/', 'layout')
+  await setSessionCookies(tokenData.access_token, role, providerId, user)
   redirect(`/${role}/dashboard`)
 }
 
@@ -120,6 +122,7 @@ export async function signup(formData: FormData) {
   const ipHeaders = await getForwardedIpHeaders()
 
   const {
+    data: createdUser,
     error: registerError,
     status: regStatus,
     retryAfterSeconds,
@@ -179,8 +182,12 @@ export async function signup(formData: FormData) {
     }
   }
 
-  await setSessionCookies(tokenData.access_token, role, providerId)
-  revalidatePath('/', 'layout')
+  await setSessionCookies(
+    tokenData.access_token,
+    role,
+    providerId,
+    tokenData.user ?? createdUser ?? null
+  )
   redirect(`/${role}/dashboard`)
 }
 

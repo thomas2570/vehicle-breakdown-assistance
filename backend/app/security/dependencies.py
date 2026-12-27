@@ -1,4 +1,8 @@
 import re
+import threading
+import time
+from dataclasses import dataclass
+from datetime import datetime
 from fastapi import Depends, HTTPException, status
 from fastapi.security import OAuth2PasswordBearer
 from jose import JWTError
@@ -9,6 +13,29 @@ from app.database.dependencies import get_db
 from app.models.provider import Provider
 from app.models.user import User
 from app.security.jwt import decode_access_token
+
+
+@dataclass(frozen=True)
+class CachedUser:
+    id: int
+    full_name: str
+    email: str
+    phone: str
+    role: str
+    created_at: datetime | None
+
+
+_USER_CACHE_TTL_S = 30.0
+_USER_CACHE_LOCK = threading.Lock()
+_USER_CACHE: dict[int, tuple[CachedUser, float]] = {}
+
+
+def invalidate_user_cache(user_id: int | None = None) -> None:
+    with _USER_CACHE_LOCK:
+        if user_id is None:
+            _USER_CACHE.clear()
+        else:
+            _USER_CACHE.pop(user_id, None)
 
 
 oauth2_scheme = OAuth2PasswordBearer(
@@ -52,6 +79,12 @@ def get_current_user(
     except (JWTError, ValueError, TypeError):
         raise credentials_exception
 
+    now_ts = time.monotonic()
+    with _USER_CACHE_LOCK:
+        cached = _USER_CACHE.get(user_id)
+        if cached and (now_ts - cached[1]) < _USER_CACHE_TTL_S:
+            return cached[0]  # type: ignore[return-value]
+
     user = (
         db.query(User)
         .filter(User.id == user_id)
@@ -61,7 +94,20 @@ def get_current_user(
     if user is None:
         raise credentials_exception
 
-    return user
+    snapshot = CachedUser(
+        id=user.id,
+        full_name=user.full_name,
+        email=user.email,
+        phone=user.phone,
+        role=user.role,
+        created_at=user.created_at,
+    )
+    with _USER_CACHE_LOCK:
+        if len(_USER_CACHE) > 512:
+            _USER_CACHE.clear()
+        _USER_CACHE[user_id] = (snapshot, now_ts)
+
+    return snapshot  # type: ignore[return-value]
 
 
 def require_roles(*allowed_roles: str):

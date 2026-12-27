@@ -169,8 +169,8 @@ export default function RequestHelpPage() {
           latitude: String(lat),
           longitude: String(lng),
           radius_km: '100',
-          road_env: rEnv,
-          weather: wCond,
+          road_env: rEnv === 'auto' && envSnapshot?.road_env ? envSnapshot.road_env : rEnv,
+          weather: wCond === 'auto' && envSnapshot?.weather ? envSnapshot.weather : wCond,
         })
         const res = await fetch(
           `/api/backend/api/v1/location/nearby-providers?${params.toString()}`,

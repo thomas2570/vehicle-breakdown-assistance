@@ -130,13 +130,22 @@ if ACTIVE_DATABASE_URL:
         engine_kwargs["pool_pre_ping"] = True
         engine_kwargs["connect_args"] = {"check_same_thread": False}
     else:
-        # Pool recycle avoids extra per-request SELECT 1 latency to remote Supabase Sydney
-        engine_kwargs["pool_recycle"] = 300
-        engine_kwargs["pool_pre_ping"] = os.getenv("VERCEL") != "1"
-        if os.getenv("VERCEL") == "1":
+        # Co-located pool tuned for Supabase Session Pooler: fast recycle & TCP keepalives
+        # prevent silent dead-socket hangs and default 30s pool waits on serverless cold starts.
+        is_vercel = os.getenv("VERCEL") == "1"
+        engine_kwargs["pool_recycle"] = 120 if is_vercel else 300
+        engine_kwargs["pool_pre_ping"] = not is_vercel
+        engine_kwargs["pool_timeout"] = 10
+        if is_vercel:
             engine_kwargs["pool_size"] = 2
-            engine_kwargs["max_overflow"] = 3
-        engine_kwargs["connect_args"] = {"connect_timeout": 5}
+            engine_kwargs["max_overflow"] = 4
+        engine_kwargs["connect_args"] = {
+            "connect_timeout": 5,
+            "keepalives": 1,
+            "keepalives_idle": 30,
+            "keepalives_interval": 10,
+            "keepalives_count": 5,
+        }
 
     engine = create_engine(ACTIVE_DATABASE_URL, **engine_kwargs)
 
@@ -173,6 +182,12 @@ def ensure_database_ready() -> None:
     """
     global _DB_INITIALIZED
     if _DB_INITIALIZED or engine is None:
+        return
+
+    # On Vercel production, schema is already provisioned; skip cold-start DDL &
+    # admin bcrypt checks unless AUTO_INIT_DB=1 is explicitly enabled.
+    if not IS_SQLITE and os.getenv("VERCEL") == "1" and os.getenv("AUTO_INIT_DB") != "1":
+        _DB_INITIALIZED = True
         return
 
     with _DB_INIT_LOCK:

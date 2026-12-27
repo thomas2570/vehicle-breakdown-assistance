@@ -39,15 +39,6 @@ class UserLogin(BaseModel):
     password: str
 
 
-class TokenResponse(BaseModel):
-    """
-    JWT authentication response.
-    """
-
-    access_token: str
-    token_type: str = "bearer"
-
-
 class UserResponse(BaseModel):
     """
     Public user information.
@@ -63,3 +54,14 @@ class UserResponse(BaseModel):
     model_config = ConfigDict(
         from_attributes=True,
     )
+
+
+class TokenResponse(BaseModel):
+    """
+    JWT authentication response.
+    """
+
+    access_token: str
+    token_type: str = "bearer"
+    user: UserResponse | None = None
+    provider_id: int | None = None

@@ -390,17 +390,18 @@ def sms_emergency_dispatch(
     response_model=list[BreakdownDetailResponse],
 )
 def get_my_breakdowns(
+    limit: int | None = Query(default=None, ge=1, le=200),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
     """
-    Return all breakdown requests belonging to
-    the authenticated user.
+    Return breakdown requests belonging to the authenticated user.
     """
 
     breakdowns = get_user_breakdowns(
         db=db,
         user_id=current_user.id,
+        limit=limit,
     )
     return [to_breakdown_detail(item) for item in breakdowns]
 
@@ -410,14 +411,15 @@ def get_my_breakdowns(
     response_model=list[BreakdownDetailResponse],
 )
 def list_all_breakdowns(
+    limit: int | None = Query(default=None, ge=1, le=500),
     db: Session = Depends(get_db),
     current_user: User = Depends(require_roles("admin")),
 ):
     """
-    Return all breakdown requests across the platform (admin only).
+    Return breakdown requests across the platform (admin only).
     """
 
-    return [to_breakdown_detail(item) for item in get_all_breakdowns(db)]
+    return [to_breakdown_detail(item) for item in get_all_breakdowns(db, limit=limit)]
 
 
 @router.get(
@@ -426,6 +428,7 @@ def list_all_breakdowns(
 )
 def list_provider_breakdowns(
     provider_id: int,
+    limit: int | None = Query(default=None, ge=1, le=200),
     db: Session = Depends(get_db),
     current_user: User = Depends(require_roles("mechanic", "admin")),
 ):
@@ -443,7 +446,7 @@ def list_provider_breakdowns(
 
     return [
         to_breakdown_detail(item)
-        for item in get_provider_breakdowns(db=db, provider_id=provider_id)
+        for item in get_provider_breakdowns(db=db, provider_id=provider_id, limit=limit)
     ]
 
 
@@ -1069,7 +1072,7 @@ async def stream_breakdown_updates(
 
     async def event_generator():
         last_signature: str | None = None
-        for _tick in range(20):
+        for _tick in range(8):
             if await request.is_disconnected():
                 break
             if SessionLocal is None:
@@ -1088,7 +1091,7 @@ async def stream_breakdown_updates(
                     break
             finally:
                 tick_db.close()
-            await asyncio.sleep(1.2)
+            await asyncio.sleep(2.0)
 
     return StreamingResponse(
         event_generator(),

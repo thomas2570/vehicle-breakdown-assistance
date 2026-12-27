@@ -142,32 +142,54 @@ export function DashboardHeader({
   const router = useRouter()
 
   const storageKey = `rr_notif_seen_${role}_${user?.id ?? 'guest'}`
+  const cacheKey = `rr_notif_cache_${role}_${user?.id ?? 'guest'}`
 
   const settingsHref =
     role === 'admin' ? '/admin/dashboard' : `/${role}/dashboard/settings`
 
-  const fetchNotifications = useCallback(async () => {
+  const fetchNotifications = useCallback(async (allowCache = false) => {
     if (!user) return
-    let endpoint = '/api/backend/api/v1/breakdowns'
+    if (allowCache) {
+      try {
+        const cachedRaw = sessionStorage.getItem(cacheKey)
+        if (cachedRaw) {
+          const parsed = JSON.parse(cachedRaw) as { ts: number; items: NotificationItem[] }
+          if (Date.now() - parsed.ts < 20_000 && Array.isArray(parsed.items)) {
+            setNotifications(parsed.items)
+            return
+          }
+        }
+      } catch {
+        // Ignore storage errors
+      }
+    }
+
+    let endpoint = '/api/backend/api/v1/breakdowns?limit=8'
     if (role === 'mechanic') {
       if (!providerId) {
         setNotifications([])
         return
       }
-      endpoint = `/api/backend/api/v1/breakdowns/provider/${providerId}`
+      endpoint = `/api/backend/api/v1/breakdowns/provider/${providerId}?limit=8`
     } else if (role === 'admin') {
-      endpoint = '/api/backend/api/v1/breakdowns/all'
+      endpoint = '/api/backend/api/v1/breakdowns/all?limit=8'
     }
 
     try {
       const res = await fetch(endpoint, { cache: 'no-store' })
       if (!res.ok) return
       const data: BreakdownRequest[] = await res.json()
-      setNotifications(buildNotifications(role, data, providerId))
+      const items = buildNotifications(role, data, providerId)
+      setNotifications(items)
+      try {
+        sessionStorage.setItem(cacheKey, JSON.stringify({ ts: Date.now(), items }))
+      } catch {
+        // Ignore quota errors
+      }
     } catch {
       // Ignore transient poll error
     }
-  }, [user, role, providerId])
+  }, [user, role, providerId, cacheKey])
 
   useEffect(() => {
     try {
@@ -181,12 +203,12 @@ export function DashboardHeader({
   }, [storageKey])
 
   useEffect(() => {
-    Promise.resolve().then(() => fetchNotifications())
+    Promise.resolve().then(() => fetchNotifications(true))
     const interval = setInterval(() => {
       if (document.visibilityState === 'visible') {
-        fetchNotifications()
+        fetchNotifications(false)
       }
-    }, 12000)
+    }, 15000)
     return () => clearInterval(interval)
   }, [fetchNotifications])
 
@@ -360,6 +382,10 @@ export function DashboardHeader({
               disabled={isPending}
               onClick={() =>
                 startTransition(async () => {
+                  try {
+                    window.sessionStorage.removeItem('rr_header_session_v1')
+                    window.sessionStorage.removeItem(cacheKey)
+                  } catch {}
                   await signout()
                 })
               }

@@ -82,12 +82,13 @@ def create_breakdown(
 def get_user_breakdowns(
     db: Session,
     user_id: int,
+    limit: int | None = None,
 ) -> list[BreakdownRequest]:
     """
     Return all breakdown requests belonging to a user.
     """
 
-    return (
+    query = (
         db.query(BreakdownRequest)
         .options(
             joinedload(BreakdownRequest.user),
@@ -100,8 +101,10 @@ def get_user_breakdowns(
         .order_by(
             BreakdownRequest.id.desc()
         )
-        .all()
     )
+    if limit is not None and limit > 0:
+        query = query.limit(limit)
+    return query.all()
 
 
 def get_user_breakdown(
@@ -148,12 +151,12 @@ def get_breakdown_by_id(
     )
 
 
-def get_all_breakdowns(db: Session) -> list[BreakdownRequest]:
+def get_all_breakdowns(db: Session, limit: int | None = None) -> list[BreakdownRequest]:
     """
     Return all breakdown requests for admin monitoring.
     """
 
-    return (
+    query = (
         db.query(BreakdownRequest)
         .options(
             joinedload(BreakdownRequest.user),
@@ -161,19 +164,22 @@ def get_all_breakdowns(db: Session) -> list[BreakdownRequest]:
             joinedload(BreakdownRequest.provider),
         )
         .order_by(BreakdownRequest.id.desc())
-        .all()
     )
+    if limit is not None and limit > 0:
+        query = query.limit(limit)
+    return query.all()
 
 
 def get_provider_breakdowns(
     db: Session,
     provider_id: int,
+    limit: int | None = None,
 ) -> list[BreakdownRequest]:
     """
     Return breakdowns assigned to a provider as well as open pending/searching requests.
     """
 
-    return (
+    query = (
         db.query(BreakdownRequest)
         .options(
             joinedload(BreakdownRequest.user),
@@ -188,8 +194,10 @@ def get_provider_breakdowns(
             )
         )
         .order_by(BreakdownRequest.id.desc())
-        .all()
     )
+    if limit is not None and limit > 0:
+        query = query.limit(limit)
+    return query.all()
 
 
 def compute_outbox_checksum(

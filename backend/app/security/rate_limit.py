@@ -222,6 +222,86 @@ def record_auth_failure(
     )
 
 
+def check_login_rate_limits(
+    db: Session,
+    *,
+    client_ip: str,
+    identifier: str,
+    ip_max_requests: int = 20,
+    ip_window_seconds: int = 300,
+    ip_lockout_seconds: int = 600,
+) -> bool:
+    """
+    Single-query combined check for login IP rate limit + account lockout.
+    Returns True if an account failure row exists (so login only DELETEs when needed).
+    """
+    ip_key = _make_key("login_ip", client_ip)
+    acct_key = _make_key("login_acct", identifier)
+    now = datetime.utcnow()
+
+    try:
+        rows = (
+            db.query(RateLimitEntry)
+            .filter(RateLimitEntry.bucket_key.in_((ip_key, acct_key)))
+            .all()
+        )
+        by_key = {row.bucket_key: row for row in rows}
+
+        acct_row = by_key.get(acct_key)
+        if acct_row and acct_row.locked_until and acct_row.locked_until > now:
+            wait_s = int((acct_row.locked_until - now).total_seconds()) + 1
+            _raise_429("Too many failed login attempts for this account", wait_s)
+
+        ip_row = by_key.get(ip_key)
+        if ip_row is None:
+            try:
+                db.add(
+                    RateLimitEntry(
+                        bucket_key=ip_key,
+                        attempts=1,
+                        window_started_at=now,
+                        locked_until=None,
+                    )
+                )
+                db.commit()
+            except IntegrityError:
+                db.rollback()
+        elif ip_row.locked_until is not None and ip_row.locked_until > now:
+            wait_s = int((ip_row.locked_until - now).total_seconds()) + 1
+            _raise_429("Too many login attempts from your network", wait_s)
+        elif (now - ip_row.window_started_at.replace(tzinfo=None)).total_seconds() >= ip_window_seconds:
+            ip_row.attempts = 1
+            ip_row.window_started_at = now
+            ip_row.locked_until = None
+            db.commit()
+        else:
+            ip_row.attempts += 1
+            if ip_row.attempts > ip_max_requests:
+                ip_row.locked_until = now + timedelta(seconds=ip_lockout_seconds)
+                db.commit()
+                _raise_429("Too many login attempts from your network", ip_lockout_seconds)
+            db.commit()
+
+        return acct_row is not None
+    except HTTPException:
+        raise
+    except SQLAlchemyError:
+        db.rollback()
+        _mem_check_increment(
+            ip_key,
+            ip_max_requests,
+            ip_window_seconds,
+            ip_lockout_seconds,
+            "Too many login attempts from your network",
+        )
+        with _MEM_LOCK:
+            mem = _MEM_BUCKETS.get(acct_key)
+            if mem and mem[2] and mem[2] > now:
+                wait_s = int((mem[2] - now).total_seconds()) + 1
+                _raise_429("Too many failed login attempts for this account", wait_s)
+            return mem is not None
+
+
 def clear_rate_limit(
     db: Session,
     *,

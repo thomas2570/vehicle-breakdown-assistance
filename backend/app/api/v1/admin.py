@@ -16,7 +16,7 @@ from app.schemas.admin import (
 )
 from app.schemas.auth import UserResponse
 from app.schemas.breakdown import BreakdownDetailResponse
-from app.security.dependencies import require_roles
+from app.security.dependencies import invalidate_user_cache, require_roles
 from app.services.breakdown_service import to_breakdown_detail
 from app.services.evaluation_service import (
     build_admin_evaluation,
@@ -197,6 +197,7 @@ def update_user_role_admin(
     target.role = payload.role
     db.commit()
     db.refresh(target)
+    invalidate_user_cache(target.id)
     return target
 
 
@@ -229,6 +230,7 @@ def delete_user_admin(
     db.query(Provider).filter(Provider.user_id == target.id).update({"user_id": None})
     db.delete(target)
     db.commit()
+    invalidate_user_cache(user_id)
     return {"status": "deleted", "user_id": user_id}
 
 
