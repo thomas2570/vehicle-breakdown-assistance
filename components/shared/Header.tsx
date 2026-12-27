@@ -108,11 +108,25 @@ export function Header() {
 
   useEffect(() => {
     if (!mobileOpen) return
+    const prevBodyOverflow = document.body.style.overflow
+    const prevHtmlOverflow = document.documentElement.style.overflow
+    document.body.style.overflow = 'hidden'
+    document.documentElement.style.overflow = 'hidden'
+
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') setMobileOpen(false)
     }
+    const onResize = () => {
+      if (window.innerWidth >= 1024) setMobileOpen(false)
+    }
     window.addEventListener('keydown', onKeyDown)
-    return () => window.removeEventListener('keydown', onKeyDown)
+    window.addEventListener('resize', onResize)
+    return () => {
+      document.body.style.overflow = prevBodyOverflow
+      document.documentElement.style.overflow = prevHtmlOverflow
+      window.removeEventListener('keydown', onKeyDown)
+      window.removeEventListener('resize', onResize)
+    }
   }, [mobileOpen])
 
   const user = sessionState.user
@@ -131,7 +145,14 @@ export function Header() {
     : 'U'
 
   return (
-    <header className="fixed top-0 left-0 right-0 z-50 pt-[env(safe-area-inset-top)] transition-all duration-300 border-b border-zinc-200/70 dark:border-white/10 bg-white/85 dark:bg-zinc-950/85 backdrop-blur-md">
+    <>
+      <header
+        className={`fixed top-0 left-0 right-0 z-50 pt-[env(safe-area-inset-top)] transition-colors duration-200 border-b ${
+          mobileOpen
+            ? 'border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950'
+            : 'border-zinc-200/70 dark:border-white/10 bg-white/85 dark:bg-zinc-950/85 backdrop-blur-md'
+        }`}
+      >
       <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-2">
         <Link href="/" className="flex items-center gap-2 group shrink-0 min-w-0">
           <div className="group-hover:opacity-80 transition-opacity shrink-0">
@@ -260,24 +281,33 @@ export function Header() {
           </button>
         </div>
       </div>
+      </header>
 
       {mobileOpen && (
-        <div className="lg:hidden border-t border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] max-h-[calc(100dvh-4rem-env(safe-area-inset-top))] overflow-y-auto space-y-1.5 shadow-lg">
-          {navLinks.map((link) => (
-            <Link
-              key={link.href}
-              href={link.href}
-              onClick={() => setMobileOpen(false)}
-              className={`block px-3 py-2.5 rounded-lg text-sm font-medium transition-colors ${
-                pathname === link.href
-                  ? 'bg-zinc-100 dark:bg-zinc-900 text-foreground font-semibold'
-                  : 'text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-900'
-              }`}
-            >
-              {link.label}
-            </Link>
-          ))}
-          <div className="pt-3 mt-2 border-t border-zinc-200 dark:border-zinc-800 flex flex-col min-[360px]:flex-row gap-2">
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Mobile navigation menu"
+          className="lg:hidden fixed inset-x-0 bottom-0 top-[calc(4rem+env(safe-area-inset-top))] z-[49] flex flex-col bg-white dark:bg-zinc-950 px-5 pt-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] overflow-y-auto overscroll-contain touch-pan-y"
+        >
+          <nav className="flex flex-col space-y-1">
+            {navLinks.map((link) => (
+              <Link
+                key={link.href}
+                href={link.href}
+                onClick={() => setMobileOpen(false)}
+                className={`block px-3 py-3.5 rounded-xl text-base font-medium border-b border-zinc-100 dark:border-zinc-900 transition-colors ${
+                  pathname === link.href
+                    ? 'bg-zinc-100 dark:bg-zinc-900 text-foreground font-semibold'
+                    : 'text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-900'
+                }`}
+              >
+                {link.label}
+              </Link>
+            ))}
+          </nav>
+
+          <div className="mt-auto pt-6 border-t border-zinc-200 dark:border-zinc-800 flex flex-col min-[360px]:flex-row gap-3">
             {user ? (
               <>
                 <Link
@@ -285,7 +315,7 @@ export function Header() {
                   className="flex-1"
                   onClick={() => setMobileOpen(false)}
                 >
-                  <Button variant="outline" className="w-full h-10">
+                  <Button variant="outline" className="w-full h-11 text-sm">
                     My Profile
                   </Button>
                 </Link>
@@ -294,24 +324,24 @@ export function Header() {
                   className="flex-1"
                   onClick={() => setMobileOpen(false)}
                 >
-                  <Button className="w-full h-10">Dashboard</Button>
+                  <Button className="w-full h-11 text-sm">Dashboard</Button>
                 </Link>
               </>
             ) : (
               <>
                 <Link href="/login" className="flex-1" onClick={() => setMobileOpen(false)}>
-                  <Button variant="outline" className="w-full h-10">
+                  <Button variant="outline" className="w-full h-11 text-sm">
                     Log in
                   </Button>
                 </Link>
                 <Link href="/register" className="flex-1" onClick={() => setMobileOpen(false)}>
-                  <Button className="w-full h-10">Sign Up</Button>
+                  <Button className="w-full h-11 text-sm">Sign Up</Button>
                 </Link>
               </>
             )}
           </div>
         </div>
       )}
-    </header>
+    </>
   )
 }

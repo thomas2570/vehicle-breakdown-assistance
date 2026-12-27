@@ -157,7 +157,7 @@ export function LiveDispatchShowcase() {
         </div>
 
         {/* Real OpenStreetMap / Leaflet Live Map */}
-        <div className="relative h-[210px] sm:h-60 w-full overflow-hidden border-b border-zinc-100 dark:border-zinc-800">
+        <div className="relative isolate z-0 h-[210px] sm:h-60 w-full overflow-hidden border-b border-zinc-100 dark:border-zinc-800">
           <DynamicMap
             center={[28.621, 77.201]}
             zoom={14}

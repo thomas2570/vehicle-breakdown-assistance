@@ -142,7 +142,7 @@ export default async function MechanicRequestsPage() {
                       </div>
                     </div>
 
-                    <div className="mt-4 w-full h-48 sm:h-56 rounded-xl relative overflow-hidden flex items-center justify-center border border-zinc-300 dark:border-zinc-800">
+                    <div className="mt-4 w-full h-48 sm:h-56 rounded-xl relative isolate z-0 overflow-hidden flex items-center justify-center border border-zinc-300 dark:border-zinc-800">
                       <div className="absolute top-2 left-2 max-w-[calc(100%-1rem)] bg-white/90 dark:bg-zinc-900/90 backdrop-blur p-1.5 sm:p-2 rounded shadow-sm text-[11px] sm:text-xs font-mono border border-zinc-200 dark:border-zinc-800 z-[400]">
                         <span className="text-muted-foreground">Customer Location</span>
                         <br />
