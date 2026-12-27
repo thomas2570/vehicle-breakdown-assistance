@@ -32,12 +32,12 @@ const clauses = [
 export default function MechanicTermsPage() {
   return (
     <PublicPageLayout>
-      <article className="max-w-3xl mx-auto px-6 sm:px-8 space-y-8 pt-6">
+      <article className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8 pt-4 sm:pt-6 break-words">
         <header className="space-y-3 border-b border-zinc-200 dark:border-zinc-800 pb-6">
           <span className="text-xs font-semibold uppercase tracking-wider text-primary">
             Partner Agreement
           </span>
-          <h1 className="text-4xl font-extrabold tracking-tight">Mechanic Partner Terms</h1>
+          <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight">Mechanic Partner Terms</h1>
           <p className="text-sm text-muted-foreground">
             Effective Date: December 26, 2026 • RescueRoad Partner Network
           </p>
@@ -56,12 +56,12 @@ export default function MechanicTermsPage() {
           ))}
         </div>
 
-        <div className="pt-4 border-t border-zinc-200 dark:border-zinc-800 flex flex-wrap items-center justify-between gap-4">
+        <div className="pt-4 border-t border-zinc-200 dark:border-zinc-800 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <p className="text-sm text-muted-foreground">
             Ready to join our verified roadside partner network?
           </p>
-          <Link href="/register?role=mechanic">
-            <Button>Register as Mechanic Partner</Button>
+          <Link href="/register?role=mechanic" className="w-full sm:w-auto shrink-0">
+            <Button className="w-full sm:w-auto">Register as Mechanic Partner</Button>
           </Link>
         </div>
       </article>

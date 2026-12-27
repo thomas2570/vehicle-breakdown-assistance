@@ -53,31 +53,31 @@ const services = [
 
 export default function LandingPage() {
   return (
-    <div className="min-h-screen bg-zinc-50 dark:bg-zinc-950 font-sans selection:bg-primary/30">
+    <div className="min-h-dvh bg-zinc-50 dark:bg-zinc-950 font-sans selection:bg-primary/30 overflow-x-clip">
       <Header />
 
       <main>
         {/* HERO SECTION */}
-        <section className="relative pt-28 pb-20 md:pt-36 md:pb-24 overflow-hidden">
+        <section className="relative pt-[calc(6.5rem+env(safe-area-inset-top))] pb-14 sm:pt-32 md:pt-36 md:pb-24 overflow-hidden">
           <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-blue-500/10 via-background to-background" />
-          <div className="max-w-6xl mx-auto px-6 sm:px-8 relative z-10 text-center">
+          <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10 text-center">
             <motion.div
               initial="initial"
               animate="animate"
               variants={staggerContainer}
-              className="max-w-3xl mx-auto space-y-6"
+              className="max-w-3xl mx-auto space-y-5 sm:space-y-6"
             >
               <motion.div
                 variants={fadeIn}
-                className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-xs sm:text-sm font-medium shadow-xs"
+                className="inline-flex max-w-full items-center justify-center gap-2 px-3 sm:px-3.5 py-1.5 rounded-full bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-[11px] sm:text-sm font-medium shadow-xs leading-snug text-center"
               >
-                <span className="flex h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
-                24/7 Smart Roadside Dispatch • Works Even in Low-Signal Zones
+                <span className="flex h-2 w-2 rounded-full bg-emerald-500 animate-pulse shrink-0" />
+                <span>24/7 Smart Roadside Dispatch • Works Even in Low-Signal Zones</span>
               </motion.div>
 
               <motion.h1
                 variants={fadeIn}
-                className="text-4xl sm:text-5xl md:text-6xl font-extrabold tracking-tight text-zinc-900 dark:text-white leading-[1.1]"
+                className="text-[1.95rem] min-[380px]:text-4xl sm:text-5xl md:text-6xl font-extrabold tracking-tight text-zinc-900 dark:text-white leading-[1.12]"
               >
                 Stuck on the road? <br className="hidden sm:block" />
                 <span className="text-transparent bg-clip-text bg-gradient-to-r from-zinc-900 via-blue-600 to-emerald-600 dark:from-white dark:via-blue-400 dark:to-emerald-400">
@@ -87,28 +87,28 @@ export default function LandingPage() {
 
               <motion.p
                 variants={fadeIn}
-                className="text-base sm:text-lg text-zinc-600 dark:text-zinc-400 max-w-2xl mx-auto leading-relaxed"
+                className="text-sm sm:text-base md:text-lg text-zinc-600 dark:text-zinc-400 max-w-2xl mx-auto leading-relaxed"
               >
                 On-demand breakdown assistance with weather- and traffic-aware dispatch, live street-map tracking, fair upfront quotes, and protected payment release—with zero mandatory subscriptions.
               </motion.p>
 
               <motion.div
                 variants={fadeIn}
-                className="flex flex-col sm:flex-row items-center justify-center gap-3.5 pt-2"
+                className="flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-3 sm:gap-3.5 pt-2 max-w-md sm:max-w-none mx-auto"
               >
-                <Link href="/register">
+                <Link href="/register" className="w-full sm:w-auto">
                   <Button
                     size="lg"
-                    className="h-12 px-7 text-base rounded-full shadow-md hover:shadow-lg transition-all"
+                    className="w-full sm:w-auto h-12 px-6 sm:px-7 text-sm sm:text-base rounded-full shadow-md hover:shadow-lg transition-all"
                   >
-                    Request Emergency Help <ArrowRight className="ml-2 w-4 h-4" />
+                    Request Emergency Help <ArrowRight className="ml-2 w-4 h-4 shrink-0" />
                   </Button>
                 </Link>
-                <Link href="/register?role=mechanic">
+                <Link href="/register?role=mechanic" className="w-full sm:w-auto">
                   <Button
                     size="lg"
                     variant="outline"
-                    className="h-12 px-7 text-base rounded-full bg-white/80 dark:bg-zinc-900/80 backdrop-blur-sm"
+                    className="w-full sm:w-auto h-12 px-6 sm:px-7 text-sm sm:text-base rounded-full bg-white/80 dark:bg-zinc-900/80 backdrop-blur-sm"
                   >
                     Join as a Mechanic
                   </Button>
@@ -117,16 +117,16 @@ export default function LandingPage() {
 
               <motion.div
                 variants={fadeIn}
-                className="flex flex-wrap items-center justify-center gap-x-6 gap-y-2 pt-2 text-xs sm:text-sm text-muted-foreground"
+                className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2 pt-2 text-xs sm:text-sm text-muted-foreground"
               >
                 <span className="inline-flex items-center gap-1.5">
-                  <CheckCircle2 className="w-4 h-4 text-emerald-600" /> ₹0 Platform Fee on 1st Rescue
+                  <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" /> ₹0 Platform Fee on 1st Rescue
                 </span>
                 <span className="inline-flex items-center gap-1.5">
-                  <CheckCircle2 className="w-4 h-4 text-emerald-600" /> 100 km Offline Highway Cache
+                  <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" /> 100 km Offline Highway Cache
                 </span>
                 <span className="inline-flex items-center gap-1.5">
-                  <CheckCircle2 className="w-4 h-4 text-emerald-600" /> 50 m Arrival &amp; Escrow Shield
+                  <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" /> 50 m Arrival &amp; Escrow Shield
                 </span>
               </motion.div>
             </motion.div>
@@ -134,20 +134,20 @@ export default function LandingPage() {
         </section>
 
         {/* PLATFORM METRICS STRIP */}
-        <section className="py-10 border-y border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950">
-          <div className="max-w-6xl mx-auto px-6 sm:px-8">
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-8 md:divide-x md:divide-zinc-200 dark:md:divide-zinc-800">
+        <section className="py-8 sm:py-10 border-y border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950">
+          <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-6 sm:gap-8 md:divide-x md:divide-zinc-200 dark:md:divide-zinc-800">
               {[
                 { label: 'Live Dispatch Radius', value: '50 km' },
                 { label: 'Offline Dead-Zone Cache', value: '100 km' },
                 { label: 'On-Site Arrival Check', value: 'Within 50 m' },
                 { label: 'Mandatory Subscription', value: '₹0' },
               ].map((stat, i) => (
-                <div key={i} className="text-center px-2">
-                  <h4 className="text-2xl sm:text-3xl font-extrabold text-zinc-900 dark:text-white mb-1">
+                <div key={i} className="text-center px-1 sm:px-2">
+                  <h4 className="text-xl sm:text-3xl font-extrabold text-zinc-900 dark:text-white mb-1">
                     {stat.value}
                   </h4>
-                  <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">
+                  <p className="text-[11px] sm:text-xs font-medium text-muted-foreground uppercase tracking-wider leading-snug">
                     {stat.label}
                   </p>
                 </div>
@@ -157,9 +157,9 @@ export default function LandingPage() {
         </section>
 
         {/* SUPPORTED SERVICES STRIP */}
-        <section className="py-16 md:py-20 bg-white dark:bg-zinc-950 border-b border-zinc-200/70 dark:border-zinc-800/70">
-          <div className="max-w-6xl mx-auto px-6 sm:px-8">
-            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-10">
+        <section className="py-14 md:py-20 bg-white dark:bg-zinc-950 border-b border-zinc-200/70 dark:border-zinc-800/70">
+          <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 sm:gap-4 mb-8 sm:mb-10">
               <div>
                 <span className="text-xs font-semibold uppercase tracking-wider text-blue-600 dark:text-blue-400">
                   Instant Specialist Matching
@@ -170,23 +170,23 @@ export default function LandingPage() {
               </div>
               <Link
                 href="/features"
-                className="text-sm font-semibold text-primary hover:underline inline-flex items-center gap-1"
+                className="text-sm font-semibold text-primary hover:underline inline-flex items-center gap-1 shrink-0"
               >
                 Explore all capabilities <ArrowRight className="w-4 h-4" />
               </Link>
             </div>
 
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="grid gap-3.5 sm:gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {services.map((service) => (
                 <div
                   key={service.title}
-                  className="p-5 rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-900/50 hover:bg-white dark:hover:bg-zinc-900 transition-colors flex items-start gap-4"
+                  className="p-4 sm:p-5 rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-900/50 hover:bg-white dark:hover:bg-zinc-900 transition-colors flex items-start gap-3.5 sm:gap-4"
                 >
                   <div className="w-10 h-10 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0">
                     <service.icon className="w-5 h-5" />
                   </div>
-                  <div>
-                    <h3 className="font-semibold text-base">{service.title}</h3>
+                  <div className="min-w-0">
+                    <h3 className="font-semibold text-base leading-snug">{service.title}</h3>
                     <p className="text-sm text-muted-foreground mt-1 leading-relaxed">
                       {service.desc}
                     </p>
@@ -198,21 +198,21 @@ export default function LandingPage() {
         </section>
 
         {/* HOW IT WORKS */}
-        <section id="how-it-works" className="py-20 bg-zinc-50 dark:bg-zinc-900">
-          <div className="max-w-6xl mx-auto px-6 sm:px-8">
-            <div className="text-center max-w-2xl mx-auto mb-12">
+        <section id="how-it-works" className="py-14 md:py-20 bg-zinc-50 dark:bg-zinc-900">
+          <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div className="text-center max-w-2xl mx-auto mb-10 sm:mb-12">
               <span className="text-xs font-semibold uppercase tracking-wider text-blue-600 dark:text-blue-400">
                 Simple 3-Step Rescue
               </span>
-              <h2 className="text-3xl font-bold mt-2 mb-3">
+              <h2 className="text-2xl sm:text-3xl font-bold mt-2 mb-3">
                 Get back on the road in 3 simple steps
               </h2>
-              <p className="text-zinc-600 dark:text-zinc-400 text-base">
+              <p className="text-zinc-600 dark:text-zinc-400 text-sm sm:text-base">
                 Engineered for real highways—whether you have 5G signal or lose connectivity in a remote dead zone.
               </p>
             </div>
 
-            <div className="grid md:grid-cols-3 gap-6">
+            <div className="grid sm:grid-cols-2 md:grid-cols-3 gap-5 sm:gap-6">
               {[
                 {
                   icon: MapPin,
@@ -236,9 +236,10 @@ export default function LandingPage() {
                   viewport={{ once: true }}
                   transition={{ delay: i * 0.12 }}
                   key={i}
+                  className={i === 2 ? 'sm:col-span-2 md:col-span-1' : undefined}
                 >
                   <Card className="border border-zinc-200/80 dark:border-zinc-800 shadow-sm bg-white dark:bg-zinc-950 h-full">
-                    <CardContent className="pt-7 text-center px-6 pb-7 space-y-3">
+                    <CardContent className="pt-6 sm:pt-7 text-center px-5 sm:px-6 pb-6 sm:pb-7 space-y-3">
                       <div className="mx-auto w-12 h-12 bg-primary/10 text-primary rounded-2xl flex items-center justify-center mb-3">
                         <step.icon className="w-6 h-6" />
                       </div>
@@ -255,15 +256,15 @@ export default function LandingPage() {
         </section>
 
         {/* FEATURES SECTION WITH LIVE DISPATCH SHOWCASE */}
-        <section id="features" className="py-20 bg-white dark:bg-zinc-950">
-          <div className="max-w-6xl mx-auto px-6 sm:px-8">
-            <div className="grid lg:grid-cols-12 gap-10 lg:gap-12 items-center">
-              <div className="lg:col-span-6 space-y-7">
+        <section id="features" className="py-14 md:py-20 bg-white dark:bg-zinc-950">
+          <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div className="grid lg:grid-cols-12 gap-8 lg:gap-12 items-center">
+              <div className="lg:col-span-6 space-y-6 sm:space-y-7 min-w-0">
                 <div className="space-y-3">
                   <span className="text-xs font-semibold uppercase tracking-wider text-blue-600 dark:text-blue-400">
                     Built for Real Emergencies
                   </span>
-                  <h2 className="text-3xl font-bold leading-tight">
+                  <h2 className="text-2xl sm:text-3xl font-bold leading-tight">
                     Everything you need when stranded on the road
                   </h2>
                   <p className="text-muted-foreground text-sm sm:text-base leading-relaxed">
@@ -271,7 +272,7 @@ export default function LandingPage() {
                   </p>
                 </div>
 
-                <div className="space-y-5">
+                <div className="space-y-4 sm:space-y-5">
                   {[
                     {
                       icon: MapPin,
@@ -300,7 +301,7 @@ export default function LandingPage() {
                           <feature.icon className="w-5 h-5" />
                         </div>
                       </div>
-                      <div>
+                      <div className="min-w-0">
                         <h4 className="text-base font-semibold mb-0.5">{feature.title}</h4>
                         <p className="text-sm text-zinc-600 dark:text-zinc-400 leading-relaxed">
                           {feature.desc}
@@ -311,7 +312,7 @@ export default function LandingPage() {
                 </div>
               </div>
 
-              <div className="lg:col-span-6 w-full">
+              <div className="lg:col-span-6 w-full min-w-0">
                 <LiveDispatchShowcase />
               </div>
             </div>
@@ -319,34 +320,34 @@ export default function LandingPage() {
         </section>
 
         {/* ABOUT RESCUEROAD SECTION */}
-        <section className="py-20 bg-zinc-50 dark:bg-zinc-900 border-y border-zinc-200 dark:border-zinc-800">
-          <div className="max-w-6xl mx-auto px-6 sm:px-8">
-            <div className="grid lg:grid-cols-12 gap-10 items-center">
-              <div className="lg:col-span-6 space-y-5">
+        <section className="py-14 md:py-20 bg-zinc-50 dark:bg-zinc-900 border-y border-zinc-200 dark:border-zinc-800">
+          <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div className="grid lg:grid-cols-12 gap-8 lg:gap-10 items-center">
+              <div className="lg:col-span-6 space-y-5 min-w-0">
                 <div className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-blue-600 dark:text-blue-400">
-                  <Compass className="w-4 h-4" /> About RescueRoad
+                  <Compass className="w-4 h-4 shrink-0" /> About RescueRoad
                 </div>
-                <h2 className="text-3xl font-bold tracking-tight leading-snug">
+                <h2 className="text-2xl sm:text-3xl font-bold tracking-tight leading-snug">
                   Engineered to eliminate roadside helplessness and billing guesswork
                 </h2>
                 <p className="text-muted-foreground text-sm sm:text-base leading-relaxed">
                   RescueRoad was created so no driver has to rely on blind directory calls, inflated highway towing charges, or dead mobile apps when a vehicle breaks down away from home. We unite smart dispatch, offline resilience, transparent escrow, and verified local workshops in one trustworthy platform.
                 </p>
-                <div className="flex flex-wrap gap-3 pt-1">
-                  <Link href="/about">
-                    <Button className="rounded-full px-6">
+                <div className="flex flex-col sm:flex-row flex-wrap gap-3 pt-1">
+                  <Link href="/about" className="w-full sm:w-auto">
+                    <Button className="w-full sm:w-auto rounded-full px-6">
                       Read Full Story <ArrowRight className="w-4 h-4 ml-2" />
                     </Button>
                   </Link>
-                  <Link href="/pricing">
-                    <Button variant="outline" className="rounded-full px-6 bg-white dark:bg-zinc-950">
+                  <Link href="/pricing" className="w-full sm:w-auto">
+                    <Button variant="outline" className="w-full sm:w-auto rounded-full px-6 bg-white dark:bg-zinc-950">
                       Pricing &amp; Offers
                     </Button>
                   </Link>
                 </div>
               </div>
 
-              <div className="lg:col-span-6 grid sm:grid-cols-2 gap-4">
+              <div className="lg:col-span-6 grid sm:grid-cols-2 gap-3.5 sm:gap-4 min-w-0">
                 {[
                   {
                     icon: WifiOff,
@@ -371,7 +372,7 @@ export default function LandingPage() {
                 ].map((item) => (
                   <div
                     key={item.title}
-                    className="p-5 rounded-2xl bg-white dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 space-y-2"
+                    className="p-4 sm:p-5 rounded-2xl bg-white dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 space-y-2"
                   >
                     <div className="w-9 h-9 rounded-lg bg-primary/10 text-primary flex items-center justify-center">
                       <item.icon className="w-4 h-4" />
@@ -386,17 +387,17 @@ export default function LandingPage() {
         </section>
 
         {/* TESTIMONIALS */}
-        <section id="testimonials" className="py-20 bg-white dark:bg-zinc-950">
-          <div className="max-w-6xl mx-auto px-6 sm:px-8">
-            <div className="text-center max-w-xl mx-auto mb-12">
-              <h2 className="text-3xl font-bold mb-3">
+        <section id="testimonials" className="py-14 md:py-20 bg-white dark:bg-zinc-950">
+          <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div className="text-center max-w-xl mx-auto mb-10 sm:mb-12">
+              <h2 className="text-2xl sm:text-3xl font-bold mb-3">
                 Trusted by drivers &amp; local workshops
               </h2>
               <p className="text-muted-foreground text-sm sm:text-base">
                 Real scenarios across city commutes, expressways, and verified service bays.
               </p>
             </div>
-            <div className="grid md:grid-cols-3 gap-6">
+            <div className="grid sm:grid-cols-2 md:grid-cols-3 gap-5 sm:gap-6">
               {[
                 {
                   name: 'Ananya Verma',
@@ -419,9 +420,11 @@ export default function LandingPage() {
               ].map((test, i) => (
                 <Card
                   key={i}
-                  className="bg-zinc-50/70 dark:bg-zinc-900/60 text-left border-zinc-200 dark:border-zinc-800 flex flex-col justify-between"
+                  className={`bg-zinc-50/70 dark:bg-zinc-900/60 text-left border-zinc-200 dark:border-zinc-800 flex flex-col justify-between ${
+                    i === 2 ? 'sm:col-span-2 md:col-span-1' : ''
+                  }`}
                 >
-                  <CardContent className="pt-6 pb-6 flex flex-col justify-between h-full gap-6">
+                  <CardContent className="pt-5 sm:pt-6 pb-5 sm:pb-6 flex flex-col justify-between h-full gap-5 sm:gap-6">
                     <div>
                       <div className="flex gap-1 mb-3 text-amber-500">
                         {[1, 2, 3, 4, 5].map((star) => (
@@ -436,9 +439,9 @@ export default function LandingPage() {
                       <div className="w-9 h-9 rounded-full bg-primary/10 flex items-center justify-center font-bold text-sm text-primary shrink-0">
                         {test.name.charAt(0)}
                       </div>
-                      <div>
-                        <p className="font-semibold text-sm">{test.name}</p>
-                        <p className="text-xs text-muted-foreground">{test.role}</p>
+                      <div className="min-w-0">
+                        <p className="font-semibold text-sm truncate">{test.name}</p>
+                        <p className="text-xs text-muted-foreground break-words">{test.role}</p>
                       </div>
                     </div>
                   </CardContent>
@@ -449,22 +452,22 @@ export default function LandingPage() {
         </section>
 
         {/* CTA SECTION */}
-        <section className="py-20 bg-zinc-50 dark:bg-zinc-900 border-t border-zinc-200 dark:border-zinc-800">
-          <div className="max-w-3xl mx-auto px-6 sm:px-8 text-center">
-            <h2 className="text-3xl sm:text-4xl font-bold mb-4">
+        <section className="py-14 md:py-20 bg-zinc-50 dark:bg-zinc-900 border-t border-zinc-200 dark:border-zinc-800">
+          <div className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
+            <h2 className="text-2xl sm:text-3xl md:text-4xl font-bold mb-4">
               Ready to hit the road with peace of mind?
             </h2>
-            <p className="text-base sm:text-lg text-zinc-600 dark:text-zinc-400 mb-8">
+            <p className="text-sm sm:text-base md:text-lg text-zinc-600 dark:text-zinc-400 mb-7 sm:mb-8">
               Register your vehicles once and carry smart breakdown protection—online or offline—everywhere you drive.
             </p>
-            <div className="flex flex-wrap justify-center gap-3.5">
-              <Link href="/register">
-                <Button size="lg" className="h-12 px-8 text-base rounded-full">
-                  Get Started Now <ArrowRight className="w-4 h-4 ml-2" />
+            <div className="flex flex-col sm:flex-row justify-center gap-3 sm:gap-3.5 max-w-md sm:max-w-none mx-auto">
+              <Link href="/register" className="w-full sm:w-auto">
+                <Button size="lg" className="w-full sm:w-auto h-12 px-7 sm:px-8 text-sm sm:text-base rounded-full">
+                  Get Started Now <ArrowRight className="w-4 h-4 ml-2 shrink-0" />
                 </Button>
               </Link>
-              <Link href="/pricing">
-                <Button size="lg" variant="outline" className="h-12 px-8 text-base rounded-full bg-white dark:bg-zinc-950">
+              <Link href="/pricing" className="w-full sm:w-auto">
+                <Button size="lg" variant="outline" className="w-full sm:w-auto h-12 px-7 sm:px-8 text-sm sm:text-base rounded-full bg-white dark:bg-zinc-950">
                   View Pricing &amp; Offers
                 </Button>
               </Link>

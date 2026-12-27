@@ -21,21 +21,21 @@ export default function ContactPage() {
 
   return (
     <PublicPageLayout>
-      <div className="max-w-5xl mx-auto px-6 sm:px-8 space-y-12">
-        <section className="text-center max-w-2xl mx-auto space-y-4 pt-6">
+      <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 space-y-10 sm:space-y-12">
+        <section className="text-center max-w-2xl mx-auto space-y-4 pt-4 sm:pt-6">
           <span className="inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold uppercase tracking-wider bg-primary/10 text-primary">
             Get in Touch
           </span>
-          <h1 className="text-4xl md:text-5xl font-extrabold tracking-tight">
+          <h1 className="text-3xl sm:text-4xl md:text-5xl font-extrabold tracking-tight">
             We&apos;re Here 24/7
           </h1>
-          <p className="text-lg text-muted-foreground">
+          <p className="text-sm sm:text-base md:text-lg text-muted-foreground">
             Whether you need urgent roadside support, want to onboard your workshop, or have a billing question, our team is ready to help.
           </p>
         </section>
 
-        <div className="grid gap-6 md:grid-cols-5">
-          <div className="md:col-span-2 space-y-4">
+        <div className="grid gap-6 lg:grid-cols-5">
+          <div className="lg:col-span-2 space-y-4 min-w-0">
             <Card className="bg-white dark:bg-zinc-900 border-zinc-200 dark:border-zinc-800">
               <CardContent className="pt-6 space-y-5 text-sm">
                 <div className="flex items-start gap-3">
@@ -47,10 +47,10 @@ export default function ContactPage() {
                 </div>
                 <div className="flex items-start gap-3">
                   <Mail className="w-5 h-5 text-primary shrink-0 mt-0.5" />
-                  <div>
+                  <div className="min-w-0 break-words">
                     <p className="font-semibold">Support &amp; Partnerships</p>
-                    <p className="text-muted-foreground">support@rescueroad.in</p>
-                    <p className="text-muted-foreground">partners@rescueroad.in</p>
+                    <p className="text-muted-foreground break-all">support@rescueroad.in</p>
+                    <p className="text-muted-foreground break-all">partners@rescueroad.in</p>
                   </div>
                 </div>
                 <div className="flex items-start gap-3">
@@ -74,7 +74,7 @@ export default function ContactPage() {
             </Card>
           </div>
 
-          <Card className="md:col-span-3 bg-white dark:bg-zinc-900 border-zinc-200 dark:border-zinc-800">
+          <Card className="lg:col-span-3 bg-white dark:bg-zinc-900 border-zinc-200 dark:border-zinc-800 min-w-0">
             <CardHeader>
               <CardTitle>Send Us a Message</CardTitle>
               <CardDescription>
@@ -109,7 +109,7 @@ export default function ContactPage() {
                     <Label htmlFor="topic">Inquiry Topic</Label>
                     <select
                       id="topic"
-                      className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+                      className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-base md:text-sm"
                     >
                       <option>Customer Roadside Support</option>
                       <option>Mechanic / Garage Partnership</option>

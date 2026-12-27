@@ -88,15 +88,15 @@ const activeOffers = [
 export default function PricingPage() {
   return (
     <PublicPageLayout>
-      <div className="max-w-6xl mx-auto px-6 sm:px-8 space-y-16">
-        <section className="text-center max-w-3xl mx-auto space-y-4 pt-6">
-          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold uppercase tracking-wider bg-primary/10 text-primary">
-            <Sparkles className="w-3.5 h-3.5" /> Transparent Pricing &amp; Escrow Protection
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 space-y-12 sm:space-y-16">
+        <section className="text-center max-w-3xl mx-auto space-y-4 pt-4 sm:pt-6">
+          <span className="inline-flex max-w-full items-center gap-1.5 px-3 py-1 rounded-full text-[11px] sm:text-xs font-semibold uppercase tracking-wider bg-primary/10 text-primary leading-snug">
+            <Sparkles className="w-3.5 h-3.5 shrink-0" /> Transparent Pricing &amp; Escrow Protection
           </span>
-          <h1 className="text-4xl md:text-5xl font-extrabold tracking-tight">
+          <h1 className="text-3xl sm:text-4xl md:text-5xl font-extrabold tracking-tight leading-tight">
             Clear Quotes Approved Before Repairs Begin
           </h1>
-          <p className="text-lg text-muted-foreground leading-relaxed">
+          <p className="text-sm sm:text-base md:text-lg text-muted-foreground leading-relaxed">
             No surprise surge fees or arbitrary highway towing bills. Review itemized base rates upfront, approve quotes with fair-price protection, and release payment only after repair completion.
           </p>
         </section>
@@ -136,14 +136,14 @@ export default function PricingPage() {
               }`}
             >
               <CardHeader>
-                <div className="flex items-center justify-between">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <CardTitle className="text-xl">{plan.name}</CardTitle>
-                  <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-zinc-100 dark:bg-zinc-800">
+                  <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-zinc-100 dark:bg-zinc-800 whitespace-nowrap">
                     {plan.badge}
                   </span>
                 </div>
-                <div className="mt-4 flex items-baseline gap-1">
-                  <span className="text-4xl font-extrabold">{plan.price}</span>
+                <div className="mt-4 flex flex-wrap items-baseline gap-1">
+                  <span className="text-3xl sm:text-4xl font-extrabold">{plan.price}</span>
                   <span className="text-sm text-muted-foreground">{plan.period}</span>
                 </div>
                 <CardDescription className="pt-2">{plan.description}</CardDescription>
@@ -184,16 +184,16 @@ export default function PricingPage() {
             {standardRates.map((item) => (
               <div
                 key={item.service}
-                className="flex items-start justify-between gap-4 p-5 rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900"
+                className="flex flex-col sm:flex-row sm:items-start justify-between gap-2 sm:gap-4 p-4 sm:p-5 rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900"
               >
-                <div className="space-y-1">
-                  <h3 className="font-semibold flex items-center gap-2">
+                <div className="space-y-1 min-w-0">
+                  <h3 className="font-semibold flex items-center gap-2 text-sm sm:text-base">
                     <Truck className="w-4 h-4 text-primary shrink-0" />
-                    {item.service}
+                    <span>{item.service}</span>
                   </h3>
                   <p className="text-xs text-muted-foreground">{item.note}</p>
                 </div>
-                <span className="font-bold text-sm whitespace-nowrap text-primary">
+                <span className="font-bold text-sm whitespace-nowrap text-primary self-start pl-6 sm:pl-0">
                   {item.price}
                 </span>
               </div>
@@ -201,18 +201,18 @@ export default function PricingPage() {
           </div>
         </section>
 
-        <section className="rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-6 flex flex-col sm:flex-row items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
-            <ShieldCheck className="w-8 h-8 text-green-600 shrink-0" />
-            <div>
-              <p className="font-semibold">Escrow Release &amp; Dispute Protection Guarantee</p>
-              <p className="text-sm text-muted-foreground">
+        <section className="rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-5 sm:p-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+          <div className="flex items-start sm:items-center gap-3 min-w-0">
+            <ShieldCheck className="w-7 h-7 sm:w-8 sm:h-8 text-green-600 shrink-0 mt-0.5 sm:mt-0" />
+            <div className="min-w-0">
+              <p className="font-semibold text-sm sm:text-base">Escrow Release &amp; Dispute Protection Guarantee</p>
+              <p className="text-xs sm:text-sm text-muted-foreground">
                 Cancel penalty-free during Pending/Searching stages, or flag a billing dispute anytime before release for platform Admin resolution.
               </p>
             </div>
           </div>
-          <Link href="/register">
-            <Button>Request Assistance</Button>
+          <Link href="/register" className="w-full sm:w-auto shrink-0">
+            <Button className="w-full sm:w-auto">Request Assistance</Button>
           </Link>
         </section>
       </div>

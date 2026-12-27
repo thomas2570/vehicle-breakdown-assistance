@@ -106,6 +106,15 @@ export function Header() {
     }
   }, [])
 
+  useEffect(() => {
+    if (!mobileOpen) return
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setMobileOpen(false)
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [mobileOpen])
+
   const user = sessionState.user
   const role: UserRole = sessionState.role ?? 'customer'
   const dashboardHref = `/${role}/dashboard`
@@ -122,29 +131,29 @@ export function Header() {
     : 'U'
 
   return (
-    <header className="fixed top-0 left-0 right-0 z-50 transition-all duration-300 border-b border-zinc-200/70 dark:border-white/10 bg-white/85 dark:bg-zinc-950/85 backdrop-blur-md">
-      <div className="max-w-6xl mx-auto px-6 sm:px-8 h-16 flex items-center justify-between">
-        <Link href="/" className="flex items-center gap-2 group">
-          <div className="group-hover:opacity-80 transition-opacity">
+    <header className="fixed top-0 left-0 right-0 z-50 pt-[env(safe-area-inset-top)] transition-all duration-300 border-b border-zinc-200/70 dark:border-white/10 bg-white/85 dark:bg-zinc-950/85 backdrop-blur-md">
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-2">
+        <Link href="/" className="flex items-center gap-2 group shrink-0 min-w-0">
+          <div className="group-hover:opacity-80 transition-opacity shrink-0">
             <Image
               src="/logo.png"
               alt="RescueRoad Logo"
               width={36}
               height={36}
-              className="rounded-lg object-contain"
+              className="w-8 h-8 sm:w-9 sm:h-9 rounded-lg object-contain"
             />
           </div>
-          <span className="font-bold text-xl tracking-tight">RescueRoad</span>
+          <span className="font-bold text-lg sm:text-xl tracking-tight whitespace-nowrap">RescueRoad</span>
         </Link>
 
-        <nav className="hidden md:flex items-center gap-8">
+        <nav className="hidden lg:flex items-center gap-7">
           {navLinks.map((link) => {
             const active = pathname === link.href
             return (
               <Link
                 key={link.href}
                 href={link.href}
-                className={`text-sm font-medium transition-colors ${
+                className={`text-sm font-medium whitespace-nowrap transition-colors ${
                   active
                     ? 'text-foreground font-semibold'
                     : 'text-muted-foreground hover:text-foreground'
@@ -156,14 +165,14 @@ export function Header() {
           })}
         </nav>
 
-        <div className="flex items-center gap-2 sm:gap-3">
+        <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
           {user ? (
             <DropdownMenu>
-              <DropdownMenuTrigger className="inline-flex items-center gap-2.5 pl-1.5 pr-3 py-1 rounded-full border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 hover:bg-zinc-50 dark:hover:bg-zinc-800 transition-colors outline-none focus:ring-2 focus:ring-ring">
-                <div className="w-7 h-7 rounded-full bg-primary text-primary-foreground text-xs font-bold flex items-center justify-center">
+              <DropdownMenuTrigger className="inline-flex items-center gap-2 pl-1 pr-2 sm:pl-1.5 sm:pr-3 py-1 rounded-full border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 hover:bg-zinc-50 dark:hover:bg-zinc-800 transition-colors outline-none focus:ring-2 focus:ring-ring">
+                <div className="w-7 h-7 rounded-full bg-primary text-primary-foreground text-xs font-bold flex items-center justify-center shrink-0">
                   {initials}
                 </div>
-                <div className="hidden sm:flex flex-col items-start text-left leading-tight">
+                <div className="hidden sm:flex flex-col items-start text-left leading-tight min-w-0">
                   <span className="text-xs font-semibold text-zinc-900 dark:text-zinc-100 max-w-[120px] truncate">
                     {user.full_name}
                   </span>
@@ -171,9 +180,9 @@ export function Header() {
                     {role}
                   </span>
                 </div>
-                <ChevronDown className="w-3.5 h-3.5 text-muted-foreground hidden sm:block" />
+                <ChevronDown className="w-3.5 h-3.5 text-muted-foreground hidden sm:block shrink-0" />
               </DropdownMenuTrigger>
-              <DropdownMenuContent className="w-60" align="end">
+              <DropdownMenuContent className="w-[min(15rem,calc(100vw-1.5rem))]" align="end">
                 <DropdownMenuGroup>
                   <DropdownMenuLabel className="font-normal">
                     <div className="flex flex-col space-y-1">
@@ -228,23 +237,24 @@ export function Header() {
           ) : sessionState.loaded ? (
             <>
               <Link href="/login" className="hidden sm:inline-flex">
-                <Button variant="ghost">Log in</Button>
+                <Button variant="ghost" className="whitespace-nowrap">Log in</Button>
               </Link>
               <Link href="/register">
-                <Button size="sm" className="sm:h-9 sm:px-4">
+                <Button size="sm" className="h-8 sm:h-9 px-2.5 sm:px-4 text-xs sm:text-sm whitespace-nowrap">
                   Get Started
                 </Button>
               </Link>
             </>
           ) : (
-            <div className="h-9 w-28 rounded-full bg-zinc-100 dark:bg-zinc-900 animate-pulse" />
+            <div className="h-8 sm:h-9 w-20 sm:w-28 rounded-full bg-zinc-100 dark:bg-zinc-900 animate-pulse" />
           )}
 
           <button
             type="button"
             aria-label={mobileOpen ? 'Close navigation menu' : 'Open navigation menu'}
+            aria-expanded={mobileOpen}
             onClick={() => setMobileOpen((prev) => !prev)}
-            className="md:hidden inline-flex items-center justify-center h-9 w-9 rounded-md hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors"
+            className="lg:hidden inline-flex items-center justify-center h-9 w-9 rounded-md hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors shrink-0"
           >
             {mobileOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
           </button>
@@ -252,18 +262,22 @@ export function Header() {
       </div>
 
       {mobileOpen && (
-        <div className="md:hidden border-t border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 px-4 py-4 space-y-2 shadow-lg">
+        <div className="lg:hidden border-t border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] max-h-[calc(100dvh-4rem-env(safe-area-inset-top))] overflow-y-auto space-y-1.5 shadow-lg">
           {navLinks.map((link) => (
             <Link
               key={link.href}
               href={link.href}
               onClick={() => setMobileOpen(false)}
-              className="block px-3 py-2 rounded-lg text-sm font-medium text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-900"
+              className={`block px-3 py-2.5 rounded-lg text-sm font-medium transition-colors ${
+                pathname === link.href
+                  ? 'bg-zinc-100 dark:bg-zinc-900 text-foreground font-semibold'
+                  : 'text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-900'
+              }`}
             >
               {link.label}
             </Link>
           ))}
-          <div className="pt-2 border-t border-zinc-200 dark:border-zinc-800 flex gap-2">
+          <div className="pt-3 mt-2 border-t border-zinc-200 dark:border-zinc-800 flex flex-col min-[360px]:flex-row gap-2">
             {user ? (
               <>
                 <Link
@@ -271,7 +285,7 @@ export function Header() {
                   className="flex-1"
                   onClick={() => setMobileOpen(false)}
                 >
-                  <Button variant="outline" className="w-full">
+                  <Button variant="outline" className="w-full h-10">
                     My Profile
                   </Button>
                 </Link>
@@ -280,18 +294,18 @@ export function Header() {
                   className="flex-1"
                   onClick={() => setMobileOpen(false)}
                 >
-                  <Button className="w-full">Dashboard</Button>
+                  <Button className="w-full h-10">Dashboard</Button>
                 </Link>
               </>
             ) : (
               <>
                 <Link href="/login" className="flex-1" onClick={() => setMobileOpen(false)}>
-                  <Button variant="outline" className="w-full">
+                  <Button variant="outline" className="w-full h-10">
                     Log in
                   </Button>
                 </Link>
                 <Link href="/register" className="flex-1" onClick={() => setMobileOpen(false)}>
-                  <Button className="w-full">Sign Up</Button>
+                  <Button className="w-full h-10">Sign Up</Button>
                 </Link>
               </>
             )}

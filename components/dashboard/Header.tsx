@@ -216,16 +216,21 @@ export function DashboardHeader({
   }
 
   return (
-    <header className="h-16 border-b border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 flex items-center justify-between px-4 lg:px-6 shrink-0">
-      <div className="flex items-center gap-4">
+    <header className="pt-[env(safe-area-inset-top)] border-b border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 shrink-0">
+      <div className="h-14 sm:h-16 flex items-center justify-between gap-2 px-3 sm:px-4 lg:px-6">
+      <div className="flex items-center gap-2 sm:gap-4 min-w-0">
         <Sheet open={mobileMenuOpen} onOpenChange={setMobileMenuOpen}>
           <SheetTrigger
             aria-label="Open navigation menu"
-            className="md:hidden inline-flex items-center justify-center h-9 w-9 rounded-md hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors"
+            className="lg:hidden inline-flex items-center justify-center h-9 w-9 rounded-md hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors shrink-0"
           >
             <Menu className="w-5 h-5" />
           </SheetTrigger>
-          <SheetContent side="left" className="p-0 w-64" showCloseButton={false}>
+          <SheetContent
+            side="left"
+            className="p-0 w-[min(17rem,84vw)] max-h-dvh overflow-y-auto pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]"
+            showCloseButton={false}
+          >
             <SheetTitle className="sr-only">Navigation Menu</SheetTitle>
             <SidebarNavContent
               role={role}
@@ -233,12 +238,12 @@ export function DashboardHeader({
             />
           </SheetContent>
         </Sheet>
-        <span className="text-xs font-semibold uppercase tracking-wider px-2.5 py-1 rounded-full bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300">
+        <span className="text-[11px] sm:text-xs font-semibold uppercase tracking-wider px-2.5 py-1 rounded-full bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300 whitespace-nowrap truncate">
           {role} Portal
         </span>
       </div>
 
-      <div className="flex items-center gap-3">
+      <div className="flex items-center gap-2 sm:gap-3 shrink-0">
         {/* Live Notification Bell */}
         <DropdownMenu>
           <DropdownMenuTrigger
@@ -252,7 +257,7 @@ export function DashboardHeader({
               </span>
             )}
           </DropdownMenuTrigger>
-          <DropdownMenuContent className="w-80" align="end">
+          <DropdownMenuContent className="w-[min(21rem,calc(100vw-1.5rem))]" align="end">
             <div className="flex items-center justify-between px-2 py-1.5">
               <span className="text-sm font-semibold">Notifications</span>
               {unreadNotifications.length > 0 && (
@@ -331,14 +336,14 @@ export function DashboardHeader({
               <User className="h-4 w-4 text-zinc-600 dark:text-zinc-400" />
             </div>
           </DropdownMenuTrigger>
-          <DropdownMenuContent className="w-56" align="end">
+          <DropdownMenuContent className="w-[min(15rem,calc(100vw-1.5rem))]" align="end">
             <DropdownMenuGroup>
               <DropdownMenuLabel className="font-normal">
-                <div className="flex flex-col space-y-1">
-                  <p className="text-sm font-medium leading-none">
+                <div className="flex flex-col space-y-1 min-w-0">
+                  <p className="text-sm font-medium leading-none truncate">
                     {user?.full_name || 'User'}
                   </p>
-                  <p className="text-xs leading-none text-muted-foreground">
+                  <p className="text-xs leading-none text-muted-foreground truncate">
                     {user?.email}
                   </p>
                 </div>
@@ -365,6 +370,7 @@ export function DashboardHeader({
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
+      </div>
       </div>
     </header>
   )

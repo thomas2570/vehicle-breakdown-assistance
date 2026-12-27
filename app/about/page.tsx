@@ -94,23 +94,23 @@ const audiences = [
 export default function AboutPage() {
   return (
     <PublicPageLayout>
-      <div className="max-w-6xl mx-auto px-6 sm:px-8 space-y-20">
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 space-y-14 sm:space-y-20">
         {/* Hero */}
-        <section className="max-w-3xl mx-auto text-center space-y-5 pt-6">
+        <section className="max-w-3xl mx-auto text-center space-y-4 sm:space-y-5 pt-4 sm:pt-6">
           <span className="inline-flex items-center px-3.5 py-1 rounded-full text-xs font-semibold uppercase tracking-wider bg-primary/10 text-primary">
             About RescueRoad
           </span>
-          <h1 className="text-4xl md:text-5xl font-extrabold tracking-tight leading-tight">
+          <h1 className="text-3xl sm:text-4xl md:text-5xl font-extrabold tracking-tight leading-tight">
             Turning Roadside Emergencies Into Predictable, Protected Rescues
           </h1>
-          <p className="text-lg text-muted-foreground leading-relaxed">
+          <p className="text-sm sm:text-base md:text-lg text-muted-foreground leading-relaxed">
             RescueRoad is a geo-intelligent roadside assistance platform built to make highway and city breakdowns calm, transparent, and resilient—even when mobile signal disappears.
           </p>
         </section>
 
         {/* Story & Problem Statement */}
-        <section className="grid lg:grid-cols-12 gap-8 items-center rounded-3xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-8 md:p-12">
-          <div className="lg:col-span-7 space-y-4">
+        <section className="grid lg:grid-cols-12 gap-6 sm:gap-8 items-center rounded-2xl sm:rounded-3xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-5 sm:p-8 md:p-12">
+          <div className="lg:col-span-7 space-y-4 min-w-0">
             <h2 className="text-2xl md:text-3xl font-bold tracking-tight">
               Why We Built RescueRoad
             </h2>
@@ -121,7 +121,7 @@ export default function AboutPage() {
               Meanwhile, qualified local workshops just kilometers away never see nearby emergencies in time. RescueRoad closes this gap end to end—combining live road-and-weather-smart dispatch, 100 km offline dead-zone caching, SMS emergency fallback, and escrow-protected quotes under one roof.
             </p>
           </div>
-          <div className="lg:col-span-5 grid grid-cols-2 gap-4">
+          <div className="lg:col-span-5 grid grid-cols-2 gap-3 sm:gap-4 min-w-0">
             {[
               { value: '50 km', label: 'Live Smart Radius' },
               { value: '100 km', label: 'Offline Cache Coverage' },
@@ -130,12 +130,12 @@ export default function AboutPage() {
             ].map((stat) => (
               <div
                 key={stat.label}
-                className="p-5 rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 text-center"
+                className="p-3.5 sm:p-5 rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 text-center"
               >
-                <div className="text-2xl sm:text-3xl font-extrabold text-primary">
+                <div className="text-xl sm:text-3xl font-extrabold text-primary">
                   {stat.value}
                 </div>
-                <p className="text-[11px] uppercase tracking-wider text-muted-foreground mt-1.5">
+                <p className="text-[10px] sm:text-[11px] uppercase tracking-wider text-muted-foreground mt-1.5 leading-snug">
                   {stat.label}
                 </p>
               </div>
@@ -149,7 +149,7 @@ export default function AboutPage() {
             <span className="text-xs font-semibold uppercase tracking-wider text-primary">
               Built End to End
             </span>
-            <h2 className="text-3xl font-bold tracking-tight mt-2">
+            <h2 className="text-2xl sm:text-3xl font-bold tracking-tight mt-2">
               Three Pillars Behind Every Rescue
             </h2>
             <p className="text-muted-foreground mt-2 text-sm sm:text-base">
@@ -199,11 +199,11 @@ export default function AboutPage() {
                 key={val.title}
                 className="bg-white dark:bg-zinc-900 border-zinc-200 dark:border-zinc-800"
               >
-                <CardHeader className="flex flex-row items-center gap-3 pb-2">
+                <CardHeader className="flex flex-row items-center gap-3 pb-2 min-w-0">
                   <div className="w-10 h-10 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0">
                     <val.icon className="w-5 h-5" />
                   </div>
-                  <CardTitle className="text-lg">{val.title}</CardTitle>
+                  <CardTitle className="text-base sm:text-lg leading-snug min-w-0">{val.title}</CardTitle>
                 </CardHeader>
                 <CardContent>
                   <p className="text-sm text-muted-foreground leading-relaxed">{val.desc}</p>
@@ -250,24 +250,24 @@ export default function AboutPage() {
         </section>
 
         {/* Dual CTA */}
-        <section className="rounded-3xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-8 md:p-12 flex flex-col md:flex-row items-center justify-between gap-6">
-          <div className="space-y-2 max-w-xl">
-            <h2 className="text-2xl md:text-3xl font-bold flex items-center gap-2">
-              <Route className="w-6 h-6 text-primary shrink-0" />
-              Drive with confidence or grow your garage
+        <section className="rounded-2xl sm:rounded-3xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-6 sm:p-8 md:p-12 flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
+          <div className="space-y-2 max-w-xl min-w-0">
+            <h2 className="text-xl sm:text-2xl md:text-3xl font-bold flex items-start sm:items-center gap-2">
+              <Route className="w-6 h-6 text-primary shrink-0 mt-0.5 sm:mt-0" />
+              <span>Drive with confidence or grow your garage</span>
             </h2>
             <p className="text-muted-foreground text-sm leading-relaxed">
               Create your account in under a minute as a driver or verified mechanic partner, or explore platform policies anytime.
             </p>
           </div>
-          <div className="flex flex-wrap gap-3 shrink-0">
-            <Link href="/register">
-              <Button size="lg" className="rounded-full px-7">
+          <div className="flex flex-col sm:flex-row gap-3 w-full md:w-auto shrink-0">
+            <Link href="/register" className="w-full sm:w-auto">
+              <Button size="lg" className="w-full sm:w-auto rounded-full px-7">
                 Request Help <ArrowRight className="w-4 h-4 ml-2" />
               </Button>
             </Link>
-            <Link href="/register?role=mechanic">
-              <Button size="lg" variant="outline" className="rounded-full px-7">
+            <Link href="/register?role=mechanic" className="w-full sm:w-auto">
+              <Button size="lg" variant="outline" className="w-full sm:w-auto rounded-full px-7">
                 Join as Mechanic
               </Button>
             </Link>

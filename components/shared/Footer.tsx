@@ -4,9 +4,9 @@ import { Mail, Globe, MessageSquare } from 'lucide-react'
 
 export function Footer() {
   return (
-    <footer className="border-t border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 py-14 md:py-16">
-      <div className="max-w-6xl mx-auto px-6 sm:px-8">
-        <div className="grid grid-cols-1 md:grid-cols-12 gap-10 lg:gap-12 items-start">
+    <footer className="border-t border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 pt-12 md:pt-16 pb-[max(2.5rem,env(safe-area-inset-bottom))]">
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div className="grid grid-cols-1 md:grid-cols-12 gap-8 sm:gap-10 lg:gap-12 items-start">
           {/* Brand Column */}
           <div className="md:col-span-5 space-y-4">
             <Link href="/" className="inline-flex items-center gap-2.5">
@@ -48,7 +48,7 @@ export function Footer() {
           </div>
 
           {/* 3 Evenly Balanced Link Columns */}
-          <div className="md:col-span-7 grid grid-cols-1 sm:grid-cols-3 gap-8">
+          <div className="md:col-span-7 grid grid-cols-2 sm:grid-cols-3 gap-6 sm:gap-8">
             <div className="space-y-4">
               <h3 className="font-semibold text-sm text-zinc-900 dark:text-zinc-100">
                 Product
@@ -123,7 +123,7 @@ export function Footer() {
           </div>
         </div>
 
-        <div className="border-t border-zinc-200 dark:border-zinc-800 mt-12 pt-8 flex flex-col sm:flex-row items-center justify-between gap-3 text-sm text-muted-foreground">
+        <div className="border-t border-zinc-200 dark:border-zinc-800 mt-10 sm:mt-12 pt-6 sm:pt-8 flex flex-col sm:flex-row items-center justify-between gap-2 sm:gap-3 text-center sm:text-left text-xs sm:text-sm text-muted-foreground">
           <p>© {new Date().getFullYear()} RescueRoad Technologies. All rights reserved.</p>
           <span>24/7 Roadside Assistance Platform</span>
         </div>
